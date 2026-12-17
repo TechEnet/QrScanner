@@ -352,7 +352,7 @@ router.post('/verify-otp', verifyLimit, async (req, res) => {
       },
       process.env.JWT_SECRET,
       {
-        expiresIn: '30m',
+        expiresIn: '30d',
         algorithm: 'HS256'
       }
     );

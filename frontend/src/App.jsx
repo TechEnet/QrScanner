@@ -123,16 +123,41 @@ function BarcodeGuide() {
         <span className="scan-corner bl" /><span className="scan-corner br" />
         <span className="guide-line" />
       </div>
-      <span className="guide-caption">Example barcode</span>
     </div>
   );
+}
+
+const SESSION_KEY = 'epantry_scanner_session';
+
+function sessionExpiry(token) {
+  try {
+    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { exp } = JSON.parse(atob(payload));
+    return Number.isFinite(exp) ? exp * 1000 : 0;
+  } catch { return 0; }
+}
+
+function saveSession(token) {
+  try {
+    if (token) localStorage.setItem(SESSION_KEY, token);
+    else localStorage.removeItem(SESSION_KEY);
+  } catch { /* Storage unavailable: session remains in memory. */ }
+}
+
+function readSession() {
+  try {
+    const token = localStorage.getItem(SESSION_KEY) || '';
+    if (sessionExpiry(token) > Date.now()) return token;
+    saveSession('');
+  } catch { /* Storage unavailable. */ }
+  return '';
 }
 
 export default function App() {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [sent, setSent] = useState(false);
-  const [token, setToken] = useState('');
+  const [token, setToken] = useState(readSession);
 
   const [code, setCode] = useState('');
   const [scan, setScan] = useState(false);
@@ -149,6 +174,43 @@ export default function App() {
     return /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : '';
   });
   const lookupPending = useRef(false);
+
+  // Clear expired sessions and synchronize sign-out across tabs.
+  useEffect(() => {
+    function syncSession(event) {
+      if (event.key === SESSION_KEY || event.key === null) {
+        setToken(readSession());
+        setScan(false);
+        setProduct(null);
+        setSent(false);
+        setOtp('');
+      }
+    }
+    window.addEventListener('storage', syncSession);
+    return () => window.removeEventListener('storage', syncSession);
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    const checkExpiry = () => {
+      if (sessionExpiry(token) <= Date.now()) {
+        saveSession('');
+        setToken('');
+        setScan(false);
+        setProduct(null);
+        setSent(false);
+        setOtp('');
+        toast.error('Session expired. Please verify your email again.');
+      }
+    };
+    checkExpiry();
+    const timer = window.setInterval(checkExpiry, 15000);
+    window.addEventListener('focus', checkExpiry);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', checkExpiry);
+    };
+  }, [token]);
 
   // Error handler
   const error = (err) =>
@@ -189,6 +251,7 @@ export default function App() {
         toast.error('Verification did not return a session. Please try again.', { id: toastId });
         return;
       }
+      saveSession(data.token);
       setToken(data.token);
       setOtp('');
       toast.success('Email verified successfully!', { id: toastId });
@@ -236,6 +299,7 @@ export default function App() {
       } catch (err) {
         if (err.response?.status === 401) {
           setScan(false);
+          saveSession('');
           setToken('');
           setSent(false);
         }
@@ -411,6 +475,7 @@ export default function App() {
 
   // Sign out
   function endSession() {
+    saveSession('');
     setBatchLast4('');
     setQrProductId('');
     setScan(false);
@@ -538,13 +603,13 @@ export default function App() {
                 : 'Scan. Discover.'}
           </h1>
 
-          <p className="subtitle">
-            {token
-              ? 'Product information at your fingertips.'
-              : sent
+          {!token && (
+            <p className="subtitle">
+              {sent
                 ? 'Enter your 6-digit verification code.'
                 : 'Discover product details in seconds.'}
-          </p>
+            </p>
+          )}
 
         </div>
 
@@ -683,6 +748,7 @@ export default function App() {
 
           /* Product scanner screen */
           <>
+            <div className="scanner-options">
             <section className="barcode-option" aria-labelledby="barcode-title">
               <BarcodeGuide />
               <div className="option-heading"><h2 id="barcode-title">Scan barcode</h2><p>Get product information instantly.</p></div>
@@ -800,6 +866,8 @@ export default function App() {
                 </button>
               </form>
             </section>
+
+            </div>
 
             {/* Product result */}
             {product && (
