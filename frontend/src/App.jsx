@@ -116,6 +116,11 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const [batchLast4, setBatchLast4] = useState('');
+  const [qrProductId, setQrProductId] = useState(() => {
+    const id = new URLSearchParams(window.location.search).get('id') || '';
+    return /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : '';
+  });
   const lookupPending = useRef(false);
 
   // Error handler
@@ -192,6 +197,8 @@ export default function App() {
       setProduct(null);
       setMessage('');
       setCode(value);
+      setBatchLast4('');
+      setQrProductId('');
 
       try {
         const { data } = await api.post(
@@ -228,7 +235,45 @@ export default function App() {
     e.preventDefault();
 
     setScan(false);
+    if (/^\d{4}$/.test(code.trim())) {
+      setBatchLast4(code.trim());
+      setMessage('Use Find manufacturing details below to search this batch.');
+      return;
+    }
     fetchProduct(code);
+  }
+
+  // Scope batch lookup to a product when available; otherwise search by suffix.
+  const batchProductId = product?.productId || qrProductId;
+  const batchBarcode = product?.type !== 'raw' ? (product?.barcode || '') : '';
+  const canLookupBatch = Boolean(batchProductId || batchBarcode);
+
+  async function lookupBatch(e) {
+    e.preventDefault();
+    if (lookupPending.current || !token) return;
+    if (!/^\d{4}$/.test(batchLast4)) {
+      setMessage('Enter the last 4 digits of your batch number.');
+      return;
+    }
+    lookupPending.current = true;
+    setScan(false);
+    setBusy(true);
+    setMessage('');
+    try {
+      const { data } = await api.post('/batch/verify', {
+        last4: batchLast4,
+        productId: batchProductId || '',
+        barcode: batchBarcode
+      }, { headers: { Authorization: `Bearer ${token}` } });
+      setProduct(data);
+      setQrProductId('');
+    } catch (err) {
+      if (err.response?.status === 401) endSession();
+      setMessage(error(err));
+    } finally {
+      lookupPending.current = false;
+      setBusy(false);
+    }
   }
 
   // Camera and image scanner
@@ -315,6 +360,8 @@ export default function App() {
 
   // Open or close scanner
   function toggleScanner() {
+    setBatchLast4('');
+    setQrProductId('');
     setProduct(null);
 
     if (!scan && !window.isSecureContext) {
@@ -330,6 +377,8 @@ export default function App() {
 
   // Scan another product
   function scanAnother() {
+    setBatchLast4('');
+    setQrProductId('');
     setProduct(null);
     setCode('');
     setMessage(
@@ -342,6 +391,8 @@ export default function App() {
 
   // Sign out
   function endSession() {
+    setBatchLast4('');
+    setQrProductId('');
     setScan(false);
     setToken('');
     setSent(false);
@@ -374,6 +425,8 @@ export default function App() {
         Barcode: product.barcode,
         Brand: product.brand,
         Manufacturer: product.manufacturer,
+        'Manufactured at': product.manufacturingLocation,
+        'Factory address': product.factoryAddress,
         Category: product.category,
         Quantity: product.quantity,
         Model: product.model,
@@ -393,9 +446,7 @@ export default function App() {
         'Expiry date':
           formatDate(product.expiryDate),
 
-        Description: product.description,
-
-        'Data source': product.source
+        Description: product.description
       }
     : {};
 
@@ -458,7 +509,7 @@ export default function App() {
 
           <p className="subtitle">
             {token
-              ? 'Scan a barcode to view product details.'
+              ? 'Scan a barcode or search by batch number.'
               : sent
                 ? 'Enter your 6-digit verification code.'
                 : 'Discover product details in seconds.'}
@@ -620,7 +671,7 @@ export default function App() {
 
               {scan
                 ? 'Close scanner'
-                : 'Scan barcode'}
+                : 'Scan barcode / QR'}
             </button>
 
             {scan && <div id="reader" />}
@@ -646,9 +697,11 @@ export default function App() {
                   maxLength={2048}
                   value={code}
                   disabled={busy}
-                  placeholder="Enter barcode number"
+                  placeholder="Enter barcode or QR code"
                   onChange={e => {
                     setCode(e.target.value);
+                    setBatchLast4('');
+                    setQrProductId('');
                     setProduct(null);
                     setMessage('');
                   }}
@@ -668,6 +721,36 @@ export default function App() {
               </button>
 
             </form>
+
+            {(
+              <>
+                <div className="separator"><span>Manufacturing details</span></div>
+                <section className="batch-section">
+                  <div className="batch-heading">
+                    <div className="batch-icon"><Icon name="search" size={22} /></div>
+                    <div>
+                      <h3>Batch lookup</h3>
+                      <p>Enter the last 4 digits of your batch number.</p>
+                      <p className="batch-context">{canLookupBatch ? `Product: ${product?.productName || batchProductId || batchBarcode}` : 'You can search by batch number directly.'}</p>
+                    </div>
+                  </div>
+                  <form onSubmit={lookupBatch}>
+                    <label htmlFor="batchLast4">Batch number</label>
+                    <input id="batchLast4" className="batch-input" type="text"
+                      inputMode="numeric" autoComplete="off" pattern="[0-9]{4}"
+                      maxLength={4} placeholder="0000" value={batchLast4}
+                      disabled={busy} required onChange={e => {
+                        setBatchLast4(e.target.value.replace(/\D/g, '').slice(0, 4));
+                        setMessage('');
+                      }} />
+                    <button type="submit" className="secondary"
+                      disabled={busy || batchLast4.length !== 4}>
+                      Find manufacturing details
+                    </button>
+                  </form>
+                </section>
+              </>
+            )}
 
             {/* Product result */}
             {product && (
@@ -702,6 +785,10 @@ export default function App() {
                   />
                 )}
 
+                {product.isDemo && <small className="demo-label">Demo product</small>}
+                {product.dataVerified === false && (
+                  <small className="demo-label">Information encoded in QR; not independently verified.</small>
+                )}
                 <h2>
                   {!productFound && !isRaw
                     ? 'Details unavailable'
@@ -751,13 +838,6 @@ export default function App() {
 
                   </div>
                 )}
-
-                {/* {productFound && !isRaw && (
-                  <small className="disclaimer">
-                    Public database information.
-                    Product authenticity is not verified.
-                  </small>
-                )} */}
 
                 <button
                   type="button"
