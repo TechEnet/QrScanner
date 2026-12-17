@@ -16,22 +16,29 @@ if (
   throw new Error('Configure a strong JWT_SECRET');
 }
 
-// Allow multiple frontend origins
-const allowedOrigins = (
-  process.env.CLIENT_URL || 'http://localhost:5174'
-)
-  .split(',')
-  .map(url => url.trim())
-  .filter(Boolean);
+// Allowed frontend origins
+const allowedOrigins = [
+  'http://localhost:5174',
+  'https://qr-scanner-blond-eight.vercel.app',
 
+  ...(process.env.CLIENT_URL || '')
+    .split(',')
+    .map(url => url.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
+];
+
+// CORS configuration
 app.use(cors({
-  origin: allowedOrigins
+  origin: [...new Set(allowedOrigins)]
 }));
 
 app.use(express.json({ limit: '10kb' }));
 
+// Health check
 app.get('/', (req, res) => {
-  res.json({ message: 'QR Scanner API running' });
+  res.json({
+    message: 'QR Scanner API running'
+  });
 });
 
 // Routes
