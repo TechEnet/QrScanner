@@ -164,6 +164,7 @@ export default function App() {
   const [code, setCode] = useState('');
   const [scan, setScan] = useState(false);
   const [product, setProduct] = useState(null);
+  const [lookupType, setLookupType] = useState('barcode');
 
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -293,6 +294,7 @@ export default function App() {
 
       lookupPending.current = true;
 
+      setLookupType('barcode');
       setResultView(true);
       setBusy(true);
       setProduct(null);
@@ -359,8 +361,10 @@ export default function App() {
     }
     lookupPending.current = true;
     setScan(false);
+    setLookupType('batch');
     setResultView(true);
     setBusy(true);
+    setProduct(null);
     setMessage('');
     try {
       const { data } = await api.post('/batch/verify', {
@@ -880,7 +884,7 @@ export default function App() {
                 setResultView(false);
                 setMessage('');
                 window.scrollTo({ top: 0, behavior: 'instant' });
-              }}>Back to scanner</button>
+              }}>{lookupType === 'batch' ? 'Back to batch lookup' : 'Back to scanner'}</button>
             )}
 
             {/* Product result */}
@@ -970,6 +974,7 @@ export default function App() {
                   </div>
                 )}
 
+                {lookupType === 'barcode' && (
                 <button
                   type="button"
                   className="secondary"
@@ -979,6 +984,7 @@ export default function App() {
                   <Icon name="scan" size={19} />
                   Scan another product
                 </button>
+                )}
 
               </section>
 
@@ -1017,8 +1023,7 @@ export default function App() {
 
       {/* Footer */}
       <footer className="footer">
-        <Icon name="lock" size={13} />
-        Secure email verification
+        <span>© {new Date().getFullYear()} <strong>ENETSTUDIOZ</strong>. All rights reserved.</span>
       </footer>
 
     </div>

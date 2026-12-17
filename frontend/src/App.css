@@ -1001,3 +1001,17 @@ dd {
   .scanner-app.result-view .end-session { order: 2; }
   .scanner-hero h1:focus { outline: none; }
 }
+
+
+/* Copyright footer strip */
+.app .footer {
+  margin-top: auto;
+  padding: 12px 10px;
+  background: #FFF5EE;
+  border-top: 1px solid var(--primary-border);
+  border-radius: 8px;
+  text-align: center;
+  line-height: 1.5;
+  flex-shrink: 0;
+}
+.footer strong { color: var(--primary-dark); font-weight: 700; }
