@@ -21,8 +21,89 @@ const api = axios.create({
   timeout: 30000
 });
 
-export default function App() {
+// Icons - No additional library required
+function Icon({ name, size = 24 }) {
+  const paths = {
+    scan: (
+      <>
+        <path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4" />
+        <path d="M8 8v8M11 8v8M14 8v8M17 8v8" />
+      </>
+    ),
 
+    mail: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="3" />
+        <path d="m3 7 9 6 9-6" />
+      </>
+    ),
+
+    arrow: (
+      <>
+        <path d="M5 12h14" />
+        <path d="m13 6 6 6-6 6" />
+      </>
+    ),
+
+    lock: (
+      <>
+        <rect x="5" y="10" width="14" height="11" rx="3" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+        <path d="M12 14v3" />
+      </>
+    ),
+
+    check: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="m8 12 3 3 5-6" />
+      </>
+    ),
+
+    camera: (
+      <>
+        <path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z" />
+        <circle cx="12" cy="13" r="4" />
+      </>
+    ),
+
+    search: (
+      <>
+        <circle cx="10" cy="10" r="6" />
+        <path d="m15 15 5 5" />
+      </>
+    ),
+
+    close: (
+      <path d="m6 6 12 12M18 6 6 18" />
+    ),
+
+    logout: (
+      <>
+        <path d="M10 4H5v16h5M10 12h11" />
+        <path d="m17 8 4 4-4 4" />
+      </>
+    )
+  };
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {paths[name]}
+    </svg>
+  );
+}
+
+export default function App() {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [sent, setSent] = useState(false);
@@ -40,7 +121,7 @@ export default function App() {
   // Error handler
   const error = (err) =>
     err.response?.data?.message ||
-    'Request failed. Check your connection.';
+    'Something went wrong. Please try again.';
 
   // Send OTP
   async function sendOtp(e) {
@@ -50,13 +131,12 @@ export default function App() {
     setMessage('');
 
     try {
-      const { data } = await api.post(
-        '/auth/send-otp',
-        { email: email.trim() }
-      );
+      await api.post('/auth/send-otp', {
+        email: email.trim()
+      });
 
       setSent(true);
-      setMessage(data.message);
+      setMessage('Verification code sent.');
 
     } catch (err) {
       setMessage(error(err));
@@ -94,14 +174,13 @@ export default function App() {
     }
   }
 
-  // Fetch product information
+  // Fetch product details
   const fetchProduct = useCallback(
     async (scannedCode) => {
-
       const value = scannedCode.trim();
 
       if (!value) {
-        setMessage('Please enter or scan a product barcode.');
+        setMessage('Enter or scan a barcode.');
         return;
       }
 
@@ -117,9 +196,7 @@ export default function App() {
       try {
         const { data } = await api.post(
           '/product/verify',
-
           { code: value },
-
           {
             headers: {
               Authorization: `Bearer ${token}`
@@ -129,20 +206,7 @@ export default function App() {
 
         setProduct(data);
 
-        if (data.found === false) {
-          setMessage(
-            'Barcode decoded, but product details are unavailable.'
-          );
-
-        } else if (data.type === 'raw') {
-          setMessage('Code decoded successfully.');
-
-        } else {
-          setMessage('Product details retrieved successfully.');
-        }
-
       } catch (err) {
-
         if (err.response?.status === 401) {
           setScan(false);
           setToken('');
@@ -156,30 +220,27 @@ export default function App() {
         setBusy(false);
       }
     },
-
     [token]
   );
 
-  // Manual barcode search
+  // Manual search
   function lookup(e) {
     e.preventDefault();
 
     setScan(false);
-
     fetchProduct(code);
   }
 
-  // QR and barcode scanner
+  // Camera and image scanner
   useEffect(() => {
-
     if (!scan || !token) return;
 
     let active = true;
+    let disposed = false;
     let clearPromise = null;
 
     const scanner = new Html5QrcodeScanner(
       'reader',
-
       {
         fps: 10,
 
@@ -212,7 +273,6 @@ export default function App() {
               Html5QrcodeScanType.SCAN_TYPE_FILE
             ]
       },
-
       false
     );
 
@@ -225,31 +285,29 @@ export default function App() {
     }
 
     scanner.render(
-
       async (decodedText) => {
-
         if (!active) return;
 
         active = false;
 
         setCode(decodedText);
-        setMessage('Barcode captured. Fetching details...');
+        setMessage('Barcode captured.');
 
         await clearScanner();
 
+        if (disposed) return;
+
         setScan(false);
 
-        // Automatically fetch after scanning
+        // Automatically search after scanning
         fetchProduct(decodedText);
       },
-
-      () => {
-        // Ignore continuous scan misses
-      }
+      () => {}
     );
 
     return () => {
       active = false;
+      disposed = true;
       clearScanner();
     };
 
@@ -257,12 +315,11 @@ export default function App() {
 
   // Open or close scanner
   function toggleScanner() {
-
     setProduct(null);
 
     if (!scan && !window.isSecureContext) {
       setMessage(
-        'Live camera requires HTTPS. You can still scan an uploaded barcode image.'
+        'Camera requires HTTPS. You can upload a barcode image instead.'
       );
     } else {
       setMessage('');
@@ -271,24 +328,32 @@ export default function App() {
     setScan(previous => !previous);
   }
 
-  // Reset session
-  function endSession() {
+  // Scan another product
+  function scanAnother() {
+    setProduct(null);
+    setCode('');
+    setMessage(
+      window.isSecureContext
+        ? ''
+        : 'Upload a barcode image to continue.'
+    );
+    setScan(true);
+  }
 
+  // Sign out
+  function endSession() {
     setScan(false);
     setToken('');
     setSent(false);
-
     setEmail('');
     setOtp('');
     setCode('');
-
     setProduct(null);
     setMessage('');
   }
 
   // Format dates
   function formatDate(value) {
-
     if (!value) return '';
 
     const parsedDate = new Date(value);
@@ -303,7 +368,7 @@ export default function App() {
     );
   }
 
-  // Available product information
+  // Available product fields
   const productFields = product
     ? {
         Barcode: product.barcode,
@@ -334,326 +399,417 @@ export default function App() {
       }
     : {};
 
+  const isRaw = product?.type === 'raw';
+
+  const productFound =
+    product?.found === true ||
+    (
+      product?.found === undefined &&
+      ['Open Food Facts', 'UPCitemdb'].includes(
+        product?.source
+      )
+    );
+
   return (
+    <div className="app">
 
-    <main className="card">
+      {/* Header */}
+      <header className="topbar">
 
-      <span className="eyebrow">
-        PRODUCT INFORMATION SYSTEM
-      </span>
+        <div className="brand">
+          <div className="brand-icon">
+            <Icon name="scan" size={22} />
+          </div>
 
-      <h1>Product Scanner</h1>
+          <span>Product Scanner</span>
+        </div>
 
-      <p className="subtitle">
-        {token
-          ? 'Scan any product barcode to view available information.'
-          : 'Verify your email to access the product scanner.'}
-      </p>
+        <div className="secure-icon">
+          <Icon name="lock" size={18} />
+        </div>
 
-      {!token ? (
+      </header>
 
-        <>
+      <main className="card">
 
-          {/* Email verification */}
+        {/* Page heading */}
+        <div className="hero">
 
-          <form onSubmit={sendOtp}>
-
-            <label htmlFor="email">
-              Email address
-            </label>
-
-            <input
-              id="email"
-              type="email"
-              required
-              value={email}
-              disabled={busy || sent}
-              onChange={e => setEmail(e.target.value)}
-              placeholder="you@example.com"
+          <div className="hero-icon">
+            <Icon
+              name={
+                token
+                  ? 'scan'
+                  : sent
+                    ? 'mail'
+                    : 'scan'
+              }
+              size={46}
             />
+          </div>
 
-            <small>
-              Your email and verification time will be
-              stored for product lookup access.
-            </small>
+          <h1>
+            {token
+              ? 'Scan a product'
+              : sent
+                ? 'Check your email'
+                : 'Scan. Discover.'}
+          </h1>
 
-            <button disabled={busy}>
-              {busy
-                ? 'Please wait...'
-                : sent
-                  ? 'Resend OTP'
-                  : 'Send OTP'}
-            </button>
+          <p className="subtitle">
+            {token
+              ? 'Scan a barcode to view product details.'
+              : sent
+                ? 'Enter your 6-digit verification code.'
+                : 'Discover product details in seconds.'}
+          </p>
 
-          </form>
+        </div>
 
-          {/* OTP verification */}
+        {!token ? (
 
-          {sent && (
+          !sent ? (
 
-            <form onSubmit={verifyOtp}>
+            /* Email screen */
+            <form onSubmit={sendOtp}>
 
-              <label htmlFor="otp">
-                Verification code
+              <label htmlFor="email">
+                Email address
               </label>
 
-              <input
-                id="otp"
-                type="text"
-                required
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{6}"
-                maxLength={6}
-                value={otp}
-                disabled={busy}
-                onChange={e =>
-                  setOtp(
-                    e.target.value
-                      .replace(/\D/g, '')
-                      .slice(0, 6)
-                  )
-                }
-                placeholder="Enter 6-digit OTP"
-              />
+              <div className="input-group">
 
-              <button disabled={busy}>
-                Verify OTP
-              </button>
+                <Icon name="mail" size={19} />
+
+                <input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  disabled={busy}
+                  onChange={e =>
+                    setEmail(e.target.value)
+                  }
+                  placeholder="Enter your email"
+                />
+
+              </div>
 
               <button
-                type="button"
+                className="primary"
+                disabled={busy}
+              >
+                {busy ? 'Sending...' : 'Continue'}
+
+                {!busy && (
+                  <Icon name="arrow" size={19} />
+                )}
+              </button>
+
+              <small className="privacy">
+                Your email and verification time
+                are stored.
+              </small>
+
+            </form>
+
+          ) : (
+
+            /* OTP screen */
+            <>
+
+              <div className="email-preview">
+                {email}
+              </div>
+
+              <form onSubmit={verifyOtp}>
+
+                <label htmlFor="otp">
+                  Verification code
+                </label>
+
+                <input
+                  id="otp"
+                  className="otp-input"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  placeholder="000000"
+                  value={otp}
+                  disabled={busy}
+                  required
+                  onChange={e =>
+                    setOtp(
+                      e.target.value
+                        .replace(/\D/g, '')
+                        .slice(0, 6)
+                    )
+                  }
+                />
+
+                <button
+                  className="primary"
+                  disabled={busy}
+                >
+                  {busy
+                    ? 'Verifying...'
+                    : 'Verify email'}
+
+                  {!busy && (
+                    <Icon name="arrow" size={19} />
+                  )}
+                </button>
+
+              </form>
+
+              <div className="auth-actions">
+
+                <button
+                  type="button"
+                  className="text-button"
+                  disabled={busy}
+                  onClick={sendOtp}
+                >
+                  Resend code
+                </button>
+
+                <span className="action-divider" />
+
+                <button
+                  type="button"
+                  className="text-button"
+                  disabled={busy}
+                  onClick={() => {
+                    setSent(false);
+                    setOtp('');
+                    setMessage('');
+                  }}
+                >
+                  Change email
+                </button>
+
+              </div>
+
+            </>
+
+          )
+
+        ) : (
+
+          /* Product scanner screen */
+          <>
+
+            <div className="verified">
+              <Icon name="check" size={17} />
+              Email verified
+            </div>
+
+            <button
+              type="button"
+              className="primary scan-button"
+              disabled={busy}
+              onClick={toggleScanner}
+            >
+              <Icon
+                name={scan ? 'close' : 'camera'}
+                size={21}
+              />
+
+              {scan
+                ? 'Close scanner'
+                : 'Scan barcode'}
+            </button>
+
+            {scan && <div id="reader" />}
+
+            <div className="separator">
+              <span>or enter manually</span>
+            </div>
+
+            <form onSubmit={lookup}>
+
+              <label htmlFor="code">
+                Barcode or QR code
+              </label>
+
+              <div className="input-group">
+
+                <Icon name="scan" size={20} />
+
+                <input
+                  id="code"
+                  type="text"
+                  required
+                  maxLength={2048}
+                  value={code}
+                  disabled={busy}
+                  placeholder="Enter barcode number"
+                  onChange={e => {
+                    setCode(e.target.value);
+                    setProduct(null);
+                    setMessage('');
+                  }}
+                />
+
+              </div>
+
+              <button
                 className="secondary"
                 disabled={busy}
-                onClick={() => {
-                  setSent(false);
-                  setOtp('');
-                  setMessage('');
-                }}
               >
-                Change email
+                <Icon name="search" size={18} />
+
+                {busy
+                  ? 'Searching...'
+                  : 'Find product'}
               </button>
 
             </form>
 
-          )}
+            {/* Product result */}
+            {product && (
 
-        </>
+              <section className="result">
 
-      ) : (
+                <div
+                  className={`result-status ${
+                    productFound
+                      ? 'success'
+                      : 'neutral'
+                  }`}
+                >
+                  {productFound
+                    ? 'Product found'
+                    : isRaw
+                      ? 'Code scanned'
+                      : 'Product not found'}
+                </div>
 
-        <>
+                {product.image && (
+                  <img
+                    key={product.image}
+                    src={product.image}
+                    alt={product.productName}
+                    className="product-image"
+                    referrerPolicy="no-referrer"
+                    onError={e => {
+                      e.currentTarget.style.display =
+                        'none';
+                    }}
+                  />
+                )}
 
-          {/* Verified user */}
+                <h2>
+                  {!productFound && !isRaw
+                    ? 'Details unavailable'
+                    : product.productName}
+                </h2>
 
-          <div className="verified">
+                {!productFound && !isRaw && (
+                  <p className="result-description">
+                    Try scanning another product.
+                  </p>
+                )}
 
-            <strong>Email verified</strong>
+                <dl>
+                  {Object.entries(productFields)
+                    .filter(([key, value]) =>
+                      value !== null &&
+                      value !== undefined &&
+                      value !== '' &&
+                      !(
+                        !productFound &&
+                        !isRaw &&
+                        key === 'Description'
+                      )
+                    )
+                    .map(([key, value]) => (
+                      <div key={key}>
+                        <dt>{key}</dt>
+                        <dd>{String(value)}</dd>
+                      </div>
+                    ))}
+                </dl>
 
-            <span>{email}</span>
+                {product.rawData && (
+                  <div className="raw-section">
 
-          </div>
+                    <h3>Scanned information</h3>
 
-          {/* Product search */}
+                    <pre className="raw-data">
+                      {product.decodedData != null
+                        ? JSON.stringify(
+                            product.decodedData,
+                            null,
+                            2
+                          )
+                        : product.rawData}
+                    </pre>
 
-          <form onSubmit={lookup}>
+                  </div>
+                )}
 
-            <label htmlFor="code">
-              Product barcode or QR data
-            </label>
+                {productFound && !isRaw && (
+                  <small className="disclaimer">
+                    Public database information.
+                    Product authenticity is not verified.
+                  </small>
+                )}
 
-            <input
-              id="code"
-              type="text"
-              required
-              maxLength={2048}
-              value={code}
-              disabled={busy}
-              onChange={e => {
-                setCode(e.target.value);
-                setProduct(null);
-                setMessage('');
-              }}
-              placeholder="Enter product barcode"
-            />
+                <button
+                  type="button"
+                  className="secondary"
+                  disabled={busy}
+                  onClick={scanAnother}
+                >
+                  <Icon name="scan" size={19} />
+                  Scan another product
+                </button>
 
-            <small>
-              Enter the number printed below the barcode
-              or scan the product directly.
-            </small>
+              </section>
 
-            <button disabled={busy}>
-              {busy
-                ? 'Fetching product...'
-                : 'Find product'}
-            </button>
+            )}
 
             <button
               type="button"
-              className="secondary"
+              className="end-session"
               disabled={busy}
-              onClick={toggleScanner}
+              onClick={endSession}
             >
-              {scan
-                ? 'Close scanner'
-                : 'Scan QR / Barcode'}
+              <Icon name="logout" size={17} />
+              Sign out
             </button>
 
-          </form>
+          </>
 
-          {/* Scanner */}
+        )}
 
-          {scan && (
-            <div id="reader" />
-          )}
+        {/* Loading */}
+        {busy && (
+          <div className="loading" role="status">
+            <span className="spinner" />
+            Please wait...
+          </div>
+        )}
 
-          {/* Product details */}
+        {/* Status messages */}
+        {message && (
+          <p className="message" role="status">
+            {message}
+          </p>
+        )}
 
-          {product && (
+      </main>
 
-            <section className="result">
+      {/* Footer */}
+      <footer className="footer">
+        <Icon name="lock" size={13} />
+        Secure email verification
+      </footer>
 
-              <div
-                className={
-                  product.found === true
-                    ? 'result-status success'
-                    : 'result-status neutral'
-                }
-              >
-                {product.found === true
-                  ? 'Product found'
-                  : product.type === 'raw'
-                    ? 'Code decoded'
-                    : 'Product not found'}
-              </div>
-
-              {product.image && (
-
-                <img
-                  src={product.image}
-                  alt={product.productName}
-                  className="product-image"
-                  referrerPolicy="no-referrer"
-                  onError={e => {
-                    e.currentTarget.style.display = 'none';
-                  }}
-                />
-
-              )}
-
-              <h2>{product.productName}</h2>
-
-              <dl>
-
-                {Object.entries(productFields)
-
-                  .filter(([, value]) =>
-                    value !== null &&
-                    value !== undefined &&
-                    value !== ''
-                  )
-
-                  .map(([key, value]) => (
-
-                    <div key={key}>
-
-                      <dt>{key}</dt>
-
-                      <dd>{String(value)}</dd>
-
-                    </div>
-
-                  ))}
-
-              </dl>
-
-              {product.rawData && (
-
-                <div className="raw-section">
-
-                  <h3>Decoded information</h3>
-
-                  <pre className="raw-data">
-
-                    {product.decodedData !== null &&
-                     product.decodedData !== undefined
-                      ? JSON.stringify(
-                          product.decodedData,
-                          null,
-                          2
-                        )
-                      : product.rawData}
-
-                  </pre>
-
-                </div>
-
-              )}
-
-              {product.type === 'barcode' && (
-
-                <small className="disclaimer">
-                  Batch number, manufacturing date and
-                  expiry date may not be available in
-                  standard product barcodes.
-                  Database results do not confirm
-                  product authenticity.
-                </small>
-
-              )}
-
-              <button
-                type="button"
-                className="secondary"
-                disabled={busy}
-                onClick={() => {
-                  setProduct(null);
-                  setCode('');
-                  setMessage('');
-                  setScan(true);
-                }}
-              >
-                Scan another product
-              </button>
-
-            </section>
-
-          )}
-
-          <button
-            type="button"
-            className="end-session"
-            disabled={busy}
-            onClick={endSession}
-          >
-            End session
-          </button>
-
-        </>
-
-      )}
-
-      {busy && (
-
-        <div className="loading" role="status">
-
-          <span className="spinner" />
-
-          Please wait...
-
-        </div>
-
-      )}
-
-      {message && (
-
-        <p role="status" className="message">
-          {message}
-        </p>
-
-      )}
-
-    </main>
-
+    </div>
   );
 }
