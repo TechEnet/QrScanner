@@ -18,7 +18,7 @@ if (
 
 const allowedOrigins = [
   'http://localhost:5174',
-  'https://qr-scanner-blond-eight.vercel.app',
+  'https://epantryscanner.vercel.app',
 
   ...(process.env.CLIENT_URL || '')
     .split(',')
