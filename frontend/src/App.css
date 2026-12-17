@@ -1047,3 +1047,13 @@ dd {
 .camera-switch button[aria-pressed="true"] { background: var(--primary-light); border-color: var(--primary); }
 .camera-switch button:hover:not(:disabled) { background: var(--primary-light); }
 #reader video { display: block; width: 100%; }
+
+/* Reveal batch action only after all four digits are entered. */
+.batch-submit { animation: batchActionReveal 180ms ease-out; }
+@keyframes batchActionReveal {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .batch-submit { animation: none; }
+}

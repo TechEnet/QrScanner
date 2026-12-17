@@ -843,9 +843,11 @@ export default function App() {
                       }} />
                   ))}
                 </div>
-                <button type="submit" className="batch-submit" disabled={busy || batchLast4.length !== 4}>
-                  View batch details <Icon name="arrow" size={18} />
-                </button>
+                {/^[0-9]{4}$/.test(batchLast4) && (
+                  <button type="submit" className="batch-submit" disabled={busy}>
+                    View batch details <Icon name="arrow" size={18} />
+                  </button>
+                )}
               </form>
             </section>
 
