@@ -989,3 +989,15 @@ dd {
 .barcode-action { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 650; }
 .barcode-trigger .guide-line { animation: guide-sweep 2.8s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .barcode-trigger .guide-line { animation: none; } }
+
+/* Mobile lookup: show the response immediately instead of below scanner controls. */
+.back-to-scanner { display: none; }
+@media (max-width: 759px) {
+  .scanner-app.result-view .scanner-options { display: none; }
+  .scanner-app.result-view .back-to-scanner { display: flex; background: transparent; color: var(--primary-dark); width: fit-content; padding: 8px 0; min-height: 44px; align-self: flex-start; }
+  .scanner-app.result-view .result { margin-top: 8px; }
+  .scanner-app:not(.result-view) .result { display: none; }
+  .scanner-app.result-view .loading, .scanner-app.result-view .message { order: -1; margin: 0 0 16px; }
+  .scanner-app.result-view .end-session { order: 2; }
+  .scanner-hero h1:focus { outline: none; }
+}

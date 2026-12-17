@@ -176,6 +176,21 @@ export default function App() {
     return /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : '';
   });
   const lookupPending = useRef(false);
+  const [resultView, setResultView] = useState(false);
+  const resultAnchor = useRef(null);
+
+  useEffect(() => {
+    if (!token) setResultView(false);
+  }, [token]);
+
+  useEffect(() => {
+    if (!token || !resultView || !window.matchMedia('(max-width: 759px)').matches) return;
+    const frame = window.requestAnimationFrame(() => {
+      resultAnchor.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [token, resultView, busy]);
 
   // Clear expired sessions and synchronize sign-out across tabs.
   useEffect(() => {
@@ -278,6 +293,7 @@ export default function App() {
 
       lookupPending.current = true;
 
+      setResultView(true);
       setBusy(true);
       setProduct(null);
       setMessage('');
@@ -343,6 +359,7 @@ export default function App() {
     }
     lookupPending.current = true;
     setScan(false);
+    setResultView(true);
     setBusy(true);
     setMessage('');
     try {
@@ -446,6 +463,7 @@ export default function App() {
 
   // Open or close scanner
   function toggleScanner() {
+    setResultView(false);
     setBatchLast4('');
     setQrProductId('');
     setProduct(null);
@@ -463,6 +481,7 @@ export default function App() {
 
   // Scan another product
   function scanAnother() {
+    setResultView(false);
     setBatchLast4('');
     setQrProductId('');
     setProduct(null);
@@ -477,6 +496,7 @@ export default function App() {
 
   // Sign out
   function endSession() {
+    setResultView(false);
     saveSession('');
     setBatchLast4('');
     setQrProductId('');
@@ -549,7 +569,7 @@ export default function App() {
     );
 
   return (
-    <div className={`app${token ? ' scanner-app' : ''}`}>
+    <div className={`app${token ? ' scanner-app' : ''}${token && resultView ? ' result-view' : ''}`}>
       <Toaster
         position="top-center"
         reverseOrder={false}
@@ -597,7 +617,7 @@ export default function App() {
             </div>
           )}
 
-          <h1>
+          <h1 ref={resultAnchor} tabIndex={-1}>
             {token
               ? 'Discover your product.'
               : sent
@@ -854,6 +874,14 @@ export default function App() {
             </section>
 
             </div>
+
+            {resultView && (
+              <button type="button" className="back-to-scanner" disabled={busy} onClick={() => {
+                setResultView(false);
+                setMessage('');
+                window.scrollTo({ top: 0, behavior: 'instant' });
+              }}>Back to scanner</button>
+            )}
 
             {/* Product result */}
             {product && (
