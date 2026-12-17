@@ -573,7 +573,7 @@ export default function App() {
     );
 
   return (
-    <div className={`app${token ? ' scanner-app' : ''}${token && resultView ? ' result-view' : ''}`}>
+    <div className={`app${token ? ' scanner-app' : ' auth-app'}${token && resultView ? ' result-view' : ''}`}>
       <Toaster
         position="top-center"
         reverseOrder={false}
@@ -605,9 +605,9 @@ export default function App() {
           <span>Product Scanner</span>
         </div>
 
-        <div className="secure-icon">
+        {token && <div className="secure-icon">
           <Icon name="lock" size={18} />
-        </div>
+        </div>}
 
       </header>
 
@@ -616,14 +616,11 @@ export default function App() {
         {/* Authentication heading */}
         {!token && (
           <div className="hero">
-            <div className="hero-icon">
-              <Icon name={sent ? 'mail' : 'scan'} size={46} />
-            </div>
-            <h1>{sent ? 'Check your email' : 'Scan. Discover.'}</h1>
+            <h1>{sent ? 'Check your email' : 'Welcome'}</h1>
             <p className="subtitle">
               {sent
                 ? 'Enter your 6-digit verification code.'
-                : 'Discover product details in seconds.'}
+                : 'Enter your email to get started.'}
             </p>
           </div>
         )}
@@ -669,10 +666,11 @@ export default function App() {
                 )}
               </button>
 
-              <small className="privacy">
-                Your email and verification time
-                are stored.
-              </small>
+              {/* <small className="privacy">
+                <Icon name="lock" size={14} />
+                Secure email verification
+                <span className="privacy-note">Your email and verification time are stored.</span>
+              </small> */}
 
             </form>
 

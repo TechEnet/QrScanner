@@ -1019,3 +1019,24 @@ dd {
 /* Scanner without a page heading */
 .scanner-app .card:focus { outline: none; }
 .scanner-app .card { padding-top: 12px; }
+
+
+/* Compact, centered authentication screens only */
+.app.auth-app { max-width: 420px; min-height: 0; padding: 32px; }
+.auth-app .topbar { justify-content: center; padding-bottom: 0; }
+.auth-app .brand { font-size: 17px; gap: 10px; }
+.auth-app .brand-icon { width: 44px; height: 44px; border-radius: 12px; }
+.auth-app .card { padding: 32px 0 24px; }
+.auth-app .hero { margin-bottom: 26px; }
+.auth-app .hero h1 { font-size: 30px; letter-spacing: -1px; margin-bottom: 8px; }
+.auth-app .subtitle { font-size: 14px; }
+.auth-app .primary { color: #241006; min-height: 52px; }
+.auth-app .privacy { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; }
+.auth-app .privacy-note { flex-basis: 100%; font-size: 11px; }
+.app.auth-app .footer { background: transparent; border-top: 1px solid var(--border); border-radius: 0; padding: 18px 0 0; }
+.auth-app .footer strong { color: var(--text); }
+.auth-app .email-preview { margin-bottom: 18px; }
+@media (max-width: 599px) {
+  #root:has(.auth-app) { display: flex; align-items: center; justify-content: center; padding: 20px 16px; }
+  .app.auth-app { width: 100%; padding: 26px 22px; border: 1px solid var(--border); border-radius: 24px; box-shadow: 0 12px 48px rgba(0,0,0,.035); }
+}
