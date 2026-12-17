@@ -974,3 +974,18 @@ dd {
   .scanner-options .barcode-guide { min-height: 110px; padding: 12px; margin-bottom: 12px; }
   .scanner-app .end-session { margin-top: 8px; }
 }
+
+/* Interactive barcode illustration */
+.barcode-option .barcode-trigger {
+  width: 100%; height: auto; min-height: 0; gap: 14px;
+  border: 1px solid var(--primary-border);
+  color: var(--primary-dark); cursor: pointer;
+  margin-bottom: 10px; padding: 20px 16px;
+}
+.barcode-option .barcode-trigger:hover:not(:disabled) {
+  background: #FFE9DA; border-color: var(--primary);
+}
+.barcode-trigger .barcode-frame { display: block; }
+.barcode-action { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 650; }
+.barcode-trigger .guide-line { animation: guide-sweep 2.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .barcode-trigger .guide-line { animation: none; } }

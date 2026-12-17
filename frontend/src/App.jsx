@@ -105,12 +105,13 @@ function Icon({ name, size = 24 }) {
 }
 
 // Illustrative EAN-style barcode; deliberately not a real product code.
-function BarcodeGuide() {
+function BarcodeGuide({ scan, busy, onClick }) {
   const widths = [2,1,3,2,1,4,2,1,2,3,1,2,4,1,2,3,2,1,4,2,1,3,2,1,2,4,1,3,2,1,2];
   let x = 22;
   return (
-    <div className="barcode-guide" aria-hidden="true">
-      <div className="barcode-frame">
+    <button type="button" className="barcode-guide barcode-trigger"
+      onClick={onClick} disabled={busy} aria-expanded={scan}>
+      <span className="barcode-frame" aria-hidden="true">
         <svg className="barcode-art" viewBox="0 0 210 88" fill="none">
           {widths.map((width, i) => {
             const left = x;
@@ -122,8 +123,9 @@ function BarcodeGuide() {
         <span className="scan-corner tl" /><span className="scan-corner tr" />
         <span className="scan-corner bl" /><span className="scan-corner br" />
         <span className="guide-line" />
-      </div>
-    </div>
+      </span>
+      <span className="barcode-action"><Icon name={scan ? 'close' : 'camera'} size={19} />{scan ? 'Close scanner' : 'Tap to scan'}</span>
+    </button>
   );
 }
 
@@ -750,24 +752,8 @@ export default function App() {
           <>
             <div className="scanner-options">
             <section className="barcode-option" aria-labelledby="barcode-title">
-              <BarcodeGuide />
+              <BarcodeGuide scan={scan} busy={busy} onClick={toggleScanner} />
               <div className="option-heading"><h2 id="barcode-title">Scan barcode</h2><p>Get product information instantly.</p></div>
-
-            <button
-              type="button"
-              className="primary scan-button"
-              disabled={busy}
-              onClick={toggleScanner}
-            >
-              <Icon
-                name={scan ? 'close' : 'camera'}
-                size={21}
-              />
-
-              {scan
-                ? 'Close scanner'
-                : 'Open camera'}
-            </button>
 
             {scan && (
               <>
