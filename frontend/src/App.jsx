@@ -14,6 +14,7 @@ import {
 } from 'html5-qrcode';
 
 import './App.css';
+import toast, { Toaster } from 'react-hot-toast';
 
 // API configuration
 const api = axios.create({
@@ -103,6 +104,30 @@ function Icon({ name, size = 24 }) {
   );
 }
 
+// Illustrative EAN-style barcode; deliberately not a real product code.
+function BarcodeGuide() {
+  const widths = [2,1,3,2,1,4,2,1,2,3,1,2,4,1,2,3,2,1,4,2,1,3,2,1,2,4,1,3,2,1,2];
+  let x = 22;
+  return (
+    <div className="barcode-guide" aria-hidden="true">
+      <div className="barcode-frame">
+        <svg className="barcode-art" viewBox="0 0 210 88" fill="none">
+          {widths.map((width, i) => {
+            const left = x;
+            x += width + (i % 3 === 0 ? 4 : 3);
+            return <rect key={i} x={left} y="8" width={width} height={i % 7 === 0 ? 58 : 51} fill="#191919" />;
+          })}
+          <text x="105" y="81" textAnchor="middle" fontSize="11" letterSpacing="3" fill="#525252">0 123456 78901 X</text>
+        </svg>
+        <span className="scan-corner tl" /><span className="scan-corner tr" />
+        <span className="scan-corner bl" /><span className="scan-corner br" />
+        <span className="guide-line" />
+      </div>
+      <span className="guide-caption">Example barcode</span>
+    </div>
+  );
+}
+
 export default function App() {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
@@ -117,6 +142,8 @@ export default function App() {
   const [busy, setBusy] = useState(false);
 
   const [batchLast4, setBatchLast4] = useState('');
+  const [manualOpen, setManualOpen] = useState(false);
+  const batchRefs = useRef([]);
   const [qrProductId, setQrProductId] = useState(() => {
     const id = new URLSearchParams(window.location.search).get('id') || '';
     return /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : '';
@@ -128,24 +155,20 @@ export default function App() {
     err.response?.data?.message ||
     'Something went wrong. Please try again.';
 
-  // Send OTP
+  // Send OTP (also used for resend)
   async function sendOtp(e) {
     e.preventDefault();
-
+    if (busy) return;
     setBusy(true);
     setMessage('');
-
+    const toastId = toast.loading('Sending verification code...');
     try {
-      await api.post('/auth/send-otp', {
-        email: email.trim()
-      });
-
+      await api.post('/auth/send-otp', { email: email.trim() });
       setSent(true);
-      setMessage('Verification code sent.');
-
+      setOtp('');
+      toast.success('OTP sent successfully! Check your email.', { id: toastId });
     } catch (err) {
-      setMessage(error(err));
-
+      toast.error(error(err), { id: toastId });
     } finally {
       setBusy(false);
     }
@@ -154,26 +177,23 @@ export default function App() {
   // Verify OTP
   async function verifyOtp(e) {
     e.preventDefault();
-
+    if (busy) return;
     setBusy(true);
     setMessage('');
-
+    const toastId = toast.loading('Verifying your email...');
     try {
-      const { data } = await api.post(
-        '/auth/verify-otp',
-        {
-          email: email.trim(),
-          otp
-        }
-      );
-
+      const { data } = await api.post('/auth/verify-otp', {
+        email: email.trim(), otp
+      });
+      if (typeof data?.token !== 'string' || !data.token.trim()) {
+        toast.error('Verification did not return a session. Please try again.', { id: toastId });
+        return;
+      }
       setToken(data.token);
       setOtp('');
-      setMessage('');
-
+      toast.success('Email verified successfully!', { id: toastId });
     } catch (err) {
-      setMessage(error(err));
-
+      toast.error(error(err), { id: toastId });
     } finally {
       setBusy(false);
     }
@@ -237,7 +257,7 @@ export default function App() {
     setScan(false);
     if (/^\d{4}$/.test(code.trim())) {
       setBatchLast4(code.trim());
-      setMessage('Use Find manufacturing details below to search this batch.');
+      setMessage('Use Check batch below to search this batch.');
       return;
     }
     fetchProduct(code);
@@ -252,7 +272,7 @@ export default function App() {
     e.preventDefault();
     if (lookupPending.current || !token) return;
     if (!/^\d{4}$/.test(batchLast4)) {
-      setMessage('Enter the last 4 digits of your batch number.');
+      setMessage('Enter the last 4 digits.');
       return;
     }
     lookupPending.current = true;
@@ -462,7 +482,26 @@ export default function App() {
     );
 
   return (
-    <div className="app">
+    <div className={`app${token ? ' scanner-app' : ''}`}>
+      <Toaster
+        position="top-center"
+        reverseOrder={false}
+        gutter={10}
+        containerStyle={{ top: 'max(16px, env(safe-area-inset-top))', left: 16, right: 16 }}
+        toastOptions={{
+          duration: 3500,
+          style: {
+            background: '#FFFFFF', color: '#191919',
+            padding: '14px 16px', border: '1px solid #E8E5E2',
+            borderRadius: '14px', fontSize: '13px', fontWeight: 550,
+            lineHeight: 1.6, maxWidth: '380px',
+            boxShadow: '0 8px 30px rgba(0,0,0,0.08)'
+          },
+          success: { iconTheme: { primary: '#16803D', secondary: '#FFFFFF' } },
+          error: { duration: 4500, iconTheme: { primary: '#DC2626', secondary: '#FFFFFF' } },
+          loading: { iconTheme: { primary: '#F26522', secondary: '#FFF1E8' } }
+        }}
+      />
 
       {/* Header */}
       <header className="topbar">
@@ -484,24 +523,16 @@ export default function App() {
       <main className="card">
 
         {/* Page heading */}
-        <div className="hero">
-
-          <div className="hero-icon">
-            <Icon
-              name={
-                token
-                  ? 'scan'
-                  : sent
-                    ? 'mail'
-                    : 'scan'
-              }
-              size={46}
-            />
-          </div>
+        <div className={`hero${token ? ' scanner-hero' : ''}`}>
+          {!token && (
+            <div className="hero-icon">
+              <Icon name={sent ? 'mail' : 'scan'} size={46} />
+            </div>
+          )}
 
           <h1>
             {token
-              ? 'Scan a product'
+              ? 'Discover your product.'
               : sent
                 ? 'Check your email'
                 : 'Scan. Discover.'}
@@ -509,7 +540,7 @@ export default function App() {
 
           <p className="subtitle">
             {token
-              ? 'Scan a barcode or search by batch number.'
+              ? 'Product information at your fingertips.'
               : sent
                 ? 'Enter your 6-digit verification code.'
                 : 'Discover product details in seconds.'}
@@ -652,11 +683,9 @@ export default function App() {
 
           /* Product scanner screen */
           <>
-
-            <div className="verified">
-              <Icon name="check" size={17} />
-              Email verified
-            </div>
+            <section className="barcode-option" aria-labelledby="barcode-title">
+              <BarcodeGuide />
+              <div className="option-heading"><h2 id="barcode-title">Scan barcode</h2><p>Get product information instantly.</p></div>
 
             <button
               type="button"
@@ -671,21 +700,28 @@ export default function App() {
 
               {scan
                 ? 'Close scanner'
-                : 'Scan barcode / QR'}
+                : 'Open camera'}
             </button>
 
-            {scan && <div id="reader" />}
+            {scan && (
+              <>
+                <p className="scan-hint">Keep the code inside the frame.</p>
+                <div id="reader" />
+              </>
+            )}
 
-            <div className="separator">
-              <span>or enter manually</span>
-            </div>
+            <button type="button" className="manual-toggle" aria-expanded={manualOpen} aria-controls="manual-code-form" onClick={() => setManualOpen(v => !v)}>
+              Enter barcode manually <span aria-hidden="true">{manualOpen ? '−' : '+'}</span>
+            </button>
 
-            <form onSubmit={lookup}>
+            {manualOpen && (
+            <form onSubmit={lookup} className="manual-search" id="manual-code-form">
 
               <label htmlFor="code">
-                Barcode or QR code
+                Barcode / QR code
               </label>
 
+              <div className="manual-search-row">
               <div className="input-group">
 
                 <Icon name="scan" size={20} />
@@ -697,7 +733,7 @@ export default function App() {
                   maxLength={2048}
                   value={code}
                   disabled={busy}
-                  placeholder="Enter barcode or QR code"
+                  placeholder="Enter code"
                   onChange={e => {
                     setCode(e.target.value);
                     setBatchLast4('');
@@ -709,48 +745,61 @@ export default function App() {
 
               </div>
 
-              <button
-                className="secondary"
-                disabled={busy}
-              >
-                <Icon name="search" size={18} />
-
-                {busy
-                  ? 'Searching...'
-                  : 'Find product'}
+              <button type="submit" className="secondary manual-search-button"
+                disabled={busy || !code.trim()} aria-label="Find product" title="Find product">
+                <Icon name="search" size={22} />
               </button>
+              </div>
 
             </form>
 
-            {(
-              <>
-                <div className="separator"><span>Manufacturing details</span></div>
-                <section className="batch-section">
-                  <div className="batch-heading">
-                    <div className="batch-icon"><Icon name="search" size={22} /></div>
-                    <div>
-                      <h3>Batch lookup</h3>
-                      <p>Enter the last 4 digits of your batch number.</p>
-                      <p className="batch-context">{canLookupBatch ? `Product: ${product?.productName || batchProductId || batchBarcode}` : 'You can search by batch number directly.'}</p>
-                    </div>
-                  </div>
-                  <form onSubmit={lookupBatch}>
-                    <label htmlFor="batchLast4">Batch number</label>
-                    <input id="batchLast4" className="batch-input" type="text"
-                      inputMode="numeric" autoComplete="off" pattern="[0-9]{4}"
-                      maxLength={4} placeholder="0000" value={batchLast4}
-                      disabled={busy} required onChange={e => {
-                        setBatchLast4(e.target.value.replace(/\D/g, '').slice(0, 4));
-                        setMessage('');
-                      }} />
-                    <button type="submit" className="secondary"
-                      disabled={busy || batchLast4.length !== 4}>
-                      Find manufacturing details
-                    </button>
-                  </form>
-                </section>
-              </>
             )}
+            </section>
+            <div className="option-divider" />
+            <section className="batch-section" aria-labelledby="batch-title">
+              <div className="batch-heading">
+                <div className="option-heading">
+                  <h2 id="batch-title">Check batch number</h2>
+                  <p>Manufacturing &amp; expiry details.</p>
+                  {canLookupBatch && <p className="batch-context">Product: {product?.productName || batchProductId || batchBarcode}</p>}
+                </div>
+                <div className="batch-icon"><Icon name="check" size={24} /></div>
+              </div>
+              <form onSubmit={lookupBatch}>
+                <div className="batch-label" id="batch-label">Enter last 4 digits</div>
+                <div className="batch-digits" role="group" aria-labelledby="batch-label" onPaste={e => {
+                  const digits = e.clipboardData.getData('text').replace(/\D/g, '').slice(-4);
+                  if (!digits) return;
+                  e.preventDefault(); setBatchLast4(digits); setMessage('');
+                  batchRefs.current[Math.min(digits.length, 3)]?.focus();
+                }}>
+                  {[0, 1, 2, 3].map(i => (
+                    <input key={i} ref={el => { batchRefs.current[i] = el; }}
+                      aria-label={`Batch digit ${i + 1}`} type="text" inputMode="numeric"
+                      autoComplete="off" maxLength={1} placeholder="0" disabled={busy}
+                      value={batchLast4[i] || ''}
+                      onFocus={e => e.target.select()}
+                      onChange={e => {
+                        const digit = e.target.value.replace(/\D/g, '').slice(-1);
+                        if (i > batchLast4.length) { batchRefs.current[batchLast4.length]?.focus(); return; }
+                        setBatchLast4(digit ? batchLast4.slice(0, i) + digit + batchLast4.slice(i + 1) : batchLast4.slice(0, i));
+                        setMessage('');
+                        if (digit && i < 3) batchRefs.current[i + 1]?.focus();
+                      }}
+                      onKeyDown={e => {
+                        if (e.key === 'Backspace' && !batchLast4[i] && i > 0) {
+                          e.preventDefault(); setBatchLast4(batchLast4.slice(0, i - 1)); batchRefs.current[i - 1]?.focus();
+                        }
+                        if (e.key === 'ArrowLeft' && i > 0) batchRefs.current[i - 1]?.focus();
+                        if (e.key === 'ArrowRight' && i < 3) batchRefs.current[i + 1]?.focus();
+                      }} />
+                  ))}
+                </div>
+                <button type="submit" className="batch-submit" disabled={busy || batchLast4.length !== 4}>
+                  View batch details <Icon name="arrow" size={18} />
+                </button>
+              </form>
+            </section>
 
             {/* Product result */}
             {product && (
@@ -868,7 +917,7 @@ export default function App() {
         )}
 
         {/* Loading */}
-        {busy && (
+        {busy && token && (
           <div className="loading" role="status">
             <span className="spinner" />
             Please wait...

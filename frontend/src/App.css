@@ -423,29 +423,7 @@ button:disabled {
   background: var(--border);
 }
 
-/* ========================================
-   VERIFIED STATUS
-======================================== */
 
-.verified {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-
-  width: fit-content;
-
-  margin: -14px auto 26px;
-  padding: 7px 12px;
-
-  border-radius: 30px;
-
-  color: var(--success);
-  background: var(--success-light);
-
-  font-size: 12px;
-  font-weight: 500;
-}
 
 /* ========================================
    SCANNER
@@ -868,3 +846,106 @@ dd {
 .batch-context { margin-top: 6px; color: var(--primary-dark) !important; }
 .batch-section .secondary { background: var(--primary); color: #241006; }
 .batch-section .secondary:hover:not(:disabled) { background: var(--primary-hover); }
+
+
+/* Scanner landing: compact, instructional barcode hero */
+.scanner-app .topbar { padding-bottom: 12px; }
+.scanner-app .card { justify-content: flex-start; padding-top: 12px; }
+.scanner-hero { margin-bottom: 22px; }
+.scanner-hero h1 { font-size: clamp(25px, 6vw, 32px); margin-bottom: 8px; }
+.scanner-hero .subtitle { max-width: 330px; margin: 0 auto; }
+.barcode-guide {
+  display: flex; flex-direction: column; align-items: center; gap: 12px;
+  padding: 22px 16px 15px; margin-bottom: 22px;
+  background: linear-gradient(145deg, #FFF8F3, #FFF1E8);
+  border: 1px solid #FFE5D6; border-radius: 22px;
+}
+.barcode-frame {
+  position: relative; width: 100%; max-width: 250px; padding: 14px 12px;
+  background: #fff; border-radius: 12px;
+  box-shadow: 0 5px 18px #A63C0B0C;
+}
+.barcode-art { display: block; width: 100%; height: auto; }
+.scan-corner { position: absolute; width: 23px; height: 23px; border: 3px solid var(--primary); }
+.scan-corner.tl { top: -4px; left: -4px; border-right: 0; border-bottom: 0; border-radius: 9px 0 0 0; }
+.scan-corner.tr { top: -4px; right: -4px; border-left: 0; border-bottom: 0; border-radius: 0 9px 0 0; }
+.scan-corner.bl { bottom: -4px; left: -4px; border-right: 0; border-top: 0; border-radius: 0 0 0 9px; }
+.scan-corner.br { bottom: -4px; right: -4px; border-left: 0; border-top: 0; border-radius: 0 0 9px 0; }
+.guide-line { position: absolute; left: 8px; right: 8px; top: 40%; height: 2px; background: var(--primary); box-shadow: 0 0 8px #F2652280; animation: guide-sweep 2.8s ease-in-out 1; }
+@keyframes guide-sweep { 0%, 100% { top: 40%; } 50% { top: 65%; } }
+.guide-caption { color: var(--primary-dark); font-size: 10px; font-weight: 700; letter-spacing: 1.5px; }
+.scan-hint { display: flex; align-items: flex-start; justify-content: center; gap: 7px; margin-top: 12px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.scan-hint svg { margin-top: 2px; }
+.scanner-app .separator { margin: 20px 0; }
+@media (max-width: 350px) { .barcode-guide { padding-inline: 12px; } }
+@media (prefers-reduced-motion: reduce) { .guide-line { animation: none; } }
+
+
+/* ========================================
+   REACT HOT TOAST
+======================================== */
+
+.app-toast {
+  background: #FFFFFF !important;
+  color: #191919 !important;
+
+  padding: 15px 18px !important;
+
+  border: 1px solid #E8E5E2 !important;
+  border-radius: 14px !important;
+
+  font-family: inherit;
+  font-size: 13px !important;
+  font-weight: 550 !important;
+  line-height: 1.6 !important;
+
+  max-width: min(380px, calc(100vw - 32px)) !important;
+
+  box-shadow:
+    0 8px 30px rgba(0, 0, 0, 0.08) !important;
+}
+/* Minimal scanner layout */
+.scanner-app .card { padding-top: 4px; }
+.scanner-hero { margin-bottom: 18px; }
+.scanner-hero h1 { font-size: clamp(25px, 6vw, 30px); letter-spacing: -1px; margin-bottom: 5px; }
+.scanner-hero .subtitle { font-size: 14px; }
+.barcode-guide { padding: 16px 18px 12px; gap: 8px; margin-bottom: 18px; border-radius: 18px; }
+.barcode-frame { max-width: 220px; padding: 8px 12px; }
+.guide-caption { font-size: 11px; letter-spacing: .2px; font-weight: 500; }
+.scanner-app .scan-button { min-height: 54px; }
+.scanner-app .separator { margin: 17px 0; }
+.manual-search { gap: 8px; }
+.manual-search-row { display: flex; gap: 8px; align-items: stretch; }
+.manual-search-row .input-group { flex: 1; min-width: 0; min-height: 50px; }
+.manual-search-row input { min-height: 50px; }
+.manual-search-button { width: 52px; flex: 0 0 52px; min-height: 50px; padding: 0; }
+.batch-context:empty { display: none; }
+.scanner-app .batch-section { padding: 15px; background: #fff; border-color: var(--border); }
+.scanner-app .batch-section .secondary { background: var(--primary-light); color: var(--primary-dark); }
+.scanner-app .batch-section .secondary:hover:not(:disabled) { background: #FFE5D6; }
+
+
+/* Final scanner layout */
+.scanner-hero { margin: 12px 0 22px; }
+.scanner-hero h1 { font-size: clamp(24px, 6vw, 30px); }
+.barcode-option { padding: 0; border: 0; }
+.barcode-option .barcode-guide { border: 0; background: #FFF5EE; padding: 20px 16px 14px; margin-bottom: 20px; }
+.barcode-option .barcode-frame { background: transparent; box-shadow: none; }
+.option-heading h2 { font-size: 19px; font-weight: 700; letter-spacing: -.45px; line-height: 1.3; }
+.option-heading p { font-size: 13px; color: var(--muted); line-height: 1.5; margin-top: 4px; }
+.barcode-option .option-heading { margin-bottom: 14px; }
+.manual-toggle { background: transparent; color: var(--primary-dark); font-size: 13px; min-height: 44px; margin-top: 6px; padding: 8px; }
+.manual-toggle:hover:not(:disabled) { background: var(--primary-light); }
+.manual-toggle span { font-size: 19px; line-height: 1; }
+.manual-search { margin-top: 8px; }
+.option-divider { height: 1px; background: var(--border); margin: 20px 0 24px; }
+.scanner-app .batch-section { padding: 0; border: 0; background: transparent; margin: 0; }
+.scanner-app .batch-heading { justify-content: space-between; margin-bottom: 20px; }
+.batch-label { font-size: 13px; font-weight: 600; }
+.batch-digits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.batch-digits input { min-height: 58px; padding: 8px 0; text-align: center; font-size: 25px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.batch-digits input::placeholder { color: #A0A0A0; }
+.batch-submit { background: white; color: var(--primary-dark); border: 1px solid var(--primary); margin-top: 4px; }
+.batch-submit:hover:not(:disabled) { background: var(--primary-light); }
+.batch-submit:disabled { opacity: .55; }
+@media (max-width: 350px) { .batch-digits { gap: 7px; } .batch-digits input { min-height: 50px; } }
