@@ -851,9 +851,9 @@ dd {
 /* Scanner landing: compact, instructional barcode hero */
 .scanner-app .topbar { padding-bottom: 12px; }
 .scanner-app .card { justify-content: flex-start; padding-top: 12px; }
-.scanner-hero { margin-bottom: 22px; }
-.scanner-hero h1 { font-size: clamp(25px, 6vw, 32px); margin-bottom: 8px; }
-.scanner-hero .subtitle { max-width: 330px; margin: 0 auto; }
+
+
+
 .barcode-guide {
   display: flex; flex-direction: column; align-items: center; gap: 12px;
   padding: 22px 16px 15px; margin-bottom: 22px;
@@ -905,9 +905,9 @@ dd {
 }
 /* Minimal scanner layout */
 .scanner-app .card { padding-top: 4px; }
-.scanner-hero { margin-bottom: 18px; }
-.scanner-hero h1 { font-size: clamp(25px, 6vw, 30px); letter-spacing: -1px; margin-bottom: 5px; }
-.scanner-hero .subtitle { font-size: 14px; }
+
+
+
 .barcode-guide { padding: 16px 18px 12px; gap: 8px; margin-bottom: 18px; border-radius: 18px; }
 .barcode-frame { max-width: 220px; padding: 8px 12px; }
 .scanner-app .scan-button { min-height: 54px; }
@@ -924,8 +924,8 @@ dd {
 
 
 /* Final scanner layout */
-.scanner-hero { margin: 12px 0 22px; }
-.scanner-hero h1 { font-size: clamp(24px, 6vw, 30px); margin-bottom: 0; }
+
+
 .barcode-option { padding: 0; border: 0; }
 .barcode-option .barcode-guide { border: 0; background: #FFF5EE; padding: 20px 16px; margin-bottom: 20px; }
 .barcode-option .barcode-frame { background: transparent; box-shadow: none; }
@@ -953,7 +953,7 @@ dd {
 @media (min-width: 760px) {
   .app.scanner-app { max-width: 940px; min-height: 0; padding: 26px 36px; }
   .scanner-app .card { padding: 4px 0 12px; }
-  .scanner-app .scanner-hero { margin: 10px 0 28px; }
+
   .scanner-options { display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr); gap: 32px; align-items: stretch; }
   .scanner-options > section { min-width: 0; }
   .scanner-options .option-divider { width: 1px; height: auto; margin: 0; align-self: stretch; }
@@ -970,7 +970,7 @@ dd {
 @media (min-width: 760px) and (max-height: 700px) {
   #root:has(.scanner-app) { padding-block: 12px; }
   .app.scanner-app { padding-block: 16px; }
-  .scanner-app .scanner-hero { margin: 4px 0 16px; }
+
   .scanner-options .barcode-guide { min-height: 110px; padding: 12px; margin-bottom: 12px; }
   .scanner-app .end-session { margin-top: 8px; }
 }
@@ -999,7 +999,7 @@ dd {
   .scanner-app:not(.result-view) .result { display: none; }
   .scanner-app.result-view .loading, .scanner-app.result-view .message { order: -1; margin: 0 0 16px; }
   .scanner-app.result-view .end-session { order: 2; }
-  .scanner-hero h1:focus { outline: none; }
+
 }
 
 
@@ -1015,3 +1015,7 @@ dd {
   flex-shrink: 0;
 }
 .footer strong { color: var(--primary-dark); font-weight: 700; }
+
+/* Scanner without a page heading */
+.scanner-app .card:focus { outline: none; }
+.scanner-app .card { padding-top: 12px; }

@@ -611,33 +611,22 @@ export default function App() {
 
       </header>
 
-      <main className="card">
+      <main className="card" ref={resultAnchor} tabIndex={token ? -1 : undefined}>
 
-        {/* Page heading */}
-        <div className={`hero${token ? ' scanner-hero' : ''}`}>
-          {!token && (
+        {/* Authentication heading */}
+        {!token && (
+          <div className="hero">
             <div className="hero-icon">
               <Icon name={sent ? 'mail' : 'scan'} size={46} />
             </div>
-          )}
-
-          <h1 ref={resultAnchor} tabIndex={-1}>
-            {token
-              ? 'Discover your product.'
-              : sent
-                ? 'Check your email'
-                : 'Scan. Discover.'}
-          </h1>
-
-          {!token && (
+            <h1>{sent ? 'Check your email' : 'Scan. Discover.'}</h1>
             <p className="subtitle">
               {sent
                 ? 'Enter your 6-digit verification code.'
                 : 'Discover product details in seconds.'}
             </p>
-          )}
-
-        </div>
+          </div>
+        )}
 
         {!token ? (
 
