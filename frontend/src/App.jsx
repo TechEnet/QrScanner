@@ -8,9 +8,8 @@ import {
 import axios from 'axios';
 
 import {
-  Html5QrcodeScanner,
-  Html5QrcodeSupportedFormats,
-  Html5QrcodeScanType
+  Html5Qrcode,
+  Html5QrcodeSupportedFormats
 } from 'html5-qrcode';
 
 import './App.css';
@@ -163,6 +162,9 @@ export default function App() {
 
   const [code, setCode] = useState('');
   const [scan, setScan] = useState(false);
+  const [cameraFacing, setCameraFacing] = useState('environment');
+  const [cameraStatus, setCameraStatus] = useState('');
+  const cameraQueue = useRef(Promise.resolve());
   const [product, setProduct] = useState(null);
   const [lookupType, setLookupType] = useState('barcode');
 
@@ -383,87 +385,67 @@ export default function App() {
     }
   }
 
-  // Camera and image scanner
+  // Custom camera UI: rear/front only, with serialized camera cleanup.
   useEffect(() => {
     if (!scan || !token) return;
+    let cancelled = false;
+    let captured = false;
+    let scanner = null;
+    let started = false;
+    let stopPromise = null;
+    setCameraStatus('Opening camera...');
 
-    let active = true;
-    let disposed = false;
-    let clearPromise = null;
-
-    const scanner = new Html5QrcodeScanner(
-      'reader',
-      {
-        fps: 10,
-
-        qrbox: (width, height) => ({
-          width: Math.floor(width * 0.85),
-          height: Math.floor(height * 0.60)
-        }),
-
-        rememberLastUsedCamera: true,
-
-        formatsToSupport: [
-          Html5QrcodeSupportedFormats.QR_CODE,
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.EAN_8,
-          Html5QrcodeSupportedFormats.UPC_A,
-          Html5QrcodeSupportedFormats.UPC_E,
-          Html5QrcodeSupportedFormats.CODE_128,
-          Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.ITF,
-          Html5QrcodeSupportedFormats.DATA_MATRIX,
-          Html5QrcodeSupportedFormats.PDF_417
-        ],
-
-        supportedScanTypes: window.isSecureContext
-          ? [
-              Html5QrcodeScanType.SCAN_TYPE_CAMERA,
-              Html5QrcodeScanType.SCAN_TYPE_FILE
-            ]
-          : [
-              Html5QrcodeScanType.SCAN_TYPE_FILE
-            ]
-      },
-      false
-    );
-
-    function clearScanner() {
-      if (!clearPromise) {
-        clearPromise = scanner.clear().catch(() => {});
-      }
-
-      return clearPromise;
+    function stopCamera() {
+      if (!stopPromise) stopPromise = (async () => {
+        if (!scanner) return;
+        if (started) {
+          await scanner.stop();
+          started = false;
+        }
+        scanner.clear();
+      })();
+      return stopPromise;
     }
 
-    scanner.render(
-      async (decodedText) => {
-        if (!active) return;
-
-        active = false;
-
-        setCode(decodedText);
-        setMessage('Barcode captured.');
-
-        await clearScanner();
-
-        if (disposed) return;
-
-        setScan(false);
-
-        // Automatically search after scanning
-        fetchProduct(decodedText);
-      },
-      () => {}
-    );
-
+    const startTask = cameraQueue.current.catch(() => {}).then(async () => {
+      if (cancelled) return;
+      try {
+        scanner = new Html5Qrcode('reader', {
+          formatsToSupport: [
+            Html5QrcodeSupportedFormats.QR_CODE,
+            Html5QrcodeSupportedFormats.EAN_13,
+            Html5QrcodeSupportedFormats.EAN_8,
+            Html5QrcodeSupportedFormats.UPC_A,
+            Html5QrcodeSupportedFormats.UPC_E,
+            Html5QrcodeSupportedFormats.CODE_128,
+            Html5QrcodeSupportedFormats.CODE_39,
+            Html5QrcodeSupportedFormats.ITF,
+            Html5QrcodeSupportedFormats.DATA_MATRIX,
+            Html5QrcodeSupportedFormats.PDF_417
+          ], verbose: false
+        });
+        await scanner.start({ facingMode: { exact: cameraFacing } }, {
+          fps: 10,
+          qrbox: (width, height) => ({ width: Math.floor(width * 0.85), height: Math.floor(height * 0.60) })
+        }, (decodedText) => {
+          if (cancelled || captured) return;
+          captured = true;
+          setCode(decodedText);
+          setScan(false);
+          fetchProduct(decodedText);
+        }, () => {});
+        started = true;
+        if (!cancelled) setCameraStatus('');
+      } catch (err) {
+        if (!cancelled) setCameraStatus('Camera unavailable. Check permission or try the other camera.');
+      }
+    });
+    cameraQueue.current = startTask;
     return () => {
-      active = false;
-      disposed = true;
-      clearScanner();
+      cancelled = true;
+      cameraQueue.current = startTask.then(stopCamera).catch(() => {});
     };
-
-  }, [scan, token, fetchProduct]);
+  }, [scan, token, cameraFacing, fetchProduct]);
 
   // Open or close scanner
   function toggleScanner() {
@@ -474,7 +456,7 @@ export default function App() {
 
     if (!scan && !window.isSecureContext) {
       setMessage(
-        'Camera requires HTTPS. You can upload a barcode image instead.'
+        'Camera requires HTTPS. Enter the barcode manually instead.'
       );
     } else {
       setMessage('');
@@ -493,7 +475,7 @@ export default function App() {
     setMessage(
       window.isSecureContext
         ? ''
-        : 'Upload a barcode image to continue.'
+        : 'Camera requires HTTPS. Enter the barcode manually instead.'
     );
     setScan(true);
   }
@@ -666,11 +648,11 @@ export default function App() {
                 )}
               </button>
 
-              {/* <small className="privacy">
+              <small className="privacy">
                 <Icon name="lock" size={14} />
                 Secure email verification
                 <span className="privacy-note">Your email and verification time are stored.</span>
-              </small> */}
+              </small>
 
             </form>
 
@@ -764,12 +746,17 @@ export default function App() {
             <div className="scanner-options">
             <section className="barcode-option" aria-labelledby="barcode-title">
               <BarcodeGuide scan={scan} busy={busy} onClick={toggleScanner} />
-              <div className="option-heading"><h2 id="barcode-title">Scan barcode</h2><p>Get product information instantly.</p></div>
+              <div className="option-heading"><h2 id="barcode-title">Scan barcode</h2></div>
 
             {scan && (
               <>
                 <p className="scan-hint">Keep the code inside the frame.</p>
                 <div id="reader" />
+                <div className="camera-switch" role="group" aria-label="Choose camera">
+                  <button type="button" aria-pressed={cameraFacing === 'environment'} onClick={() => setCameraFacing('environment')}>Back camera</button>
+                  <button type="button" aria-pressed={cameraFacing === 'user'} onClick={() => setCameraFacing('user')}>Front camera</button>
+                </div>
+                {cameraStatus && <p className="scan-hint" role="status">{cameraStatus}</p>}
               </>
             )}
 
@@ -823,10 +810,8 @@ export default function App() {
               <div className="batch-heading">
                 <div className="option-heading">
                   <h2 id="batch-title">Check batch number</h2>
-                  <p>Manufacturing &amp; expiry details.</p>
                   {canLookupBatch && <p className="batch-context">Product: {product?.productName || batchProductId || batchBarcode}</p>}
                 </div>
-                <div className="batch-icon"><Icon name="check" size={24} /></div>
               </div>
               <form onSubmit={lookupBatch}>
                 <div className="batch-label" id="batch-label">Enter last 4 digits</div>

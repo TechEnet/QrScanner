@@ -1040,3 +1040,10 @@ dd {
   #root:has(.auth-app) { display: flex; align-items: center; justify-content: center; padding: 20px 16px; }
   .app.auth-app { width: 100%; padding: 26px 22px; border: 1px solid var(--border); border-radius: 24px; box-shadow: 0 12px 48px rgba(0,0,0,.035); }
 }
+
+/* Minimal camera controls */
+.camera-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.camera-switch button { min-height: 44px; padding: 10px 8px; font-size: 13px; background: white; color: var(--primary-dark); border: 1px solid var(--border); }
+.camera-switch button[aria-pressed="true"] { background: var(--primary-light); border-color: var(--primary); }
+.camera-switch button:hover:not(:disabled) { background: var(--primary-light); }
+#reader video { display: block; width: 100%; }
