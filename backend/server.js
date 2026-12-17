@@ -16,7 +16,6 @@ if (
   throw new Error('Configure a strong JWT_SECRET');
 }
 
-// Allowed frontend origins
 const allowedOrigins = [
   'http://localhost:5174',
   'https://qr-scanner-blond-eight.vercel.app',
@@ -27,7 +26,6 @@ const allowedOrigins = [
     .filter(Boolean)
 ];
 
-// CORS configuration
 app.use(cors({
   origin: [...new Set(allowedOrigins)]
 }));
@@ -41,9 +39,12 @@ app.get('/', (req, res) => {
   });
 });
 
-// Routes
+// API routes
 app.use('/api/auth', require('./routes/auth'));
+
 app.use('/api/product', require('./routes/product'));
+
+app.use('/api/batch', require('./routes/batch'));
 
 // Error handler
 app.use((err, req, res, next) => {
@@ -67,6 +68,10 @@ mongoose.connect(process.env.MONGO_URI)
     });
   })
   .catch(err => {
-    console.error('MongoDB connection failed:', err.message);
+    console.error(
+      'MongoDB connection failed:',
+      err.message
+    );
+
     process.exit(1);
   });

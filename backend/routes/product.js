@@ -1,5 +1,6 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
+const Batch = require('../models/Batch');
 
 const router = express.Router();
 
@@ -11,7 +12,10 @@ const UPC_API =
   process.env.UPC_ITEM_DB_API ||
   'https://api.upcitemdb.com/prod/trial/lookup';
 
-// Verify user JWT
+// ========================================
+// JWT VERIFICATION
+// ========================================
+
 function verifyUser(req, res, next) {
   const authHeader = req.headers.authorization;
 
@@ -38,9 +42,14 @@ function verifyUser(req, res, next) {
   }
 }
 
-// Temporary product cache
+// ========================================
+// PRODUCT CACHE
+// ========================================
+
 const cache = new Map();
+
 const CACHE_TIME = 30 * 60 * 1000;
+
 const MAX_CACHE_SIZE = 500;
 
 function getCachedProduct(code) {
@@ -67,7 +76,10 @@ function saveCachedProduct(code, product) {
   });
 }
 
-// Basic per-user lookup rate limit
+// ========================================
+// RATE LIMIT
+// ========================================
+
 const lookupLimits = new Map();
 
 function limitLookups(req, res, next) {
@@ -105,10 +117,134 @@ function limitLookups(req, res, next) {
   }
 
   entry.count++;
+
   next();
 }
 
-// Open Food Facts API
+// ========================================
+// REGISTERED PRODUCT QR
+// ========================================
+
+function extractProductId(code) {
+  // Direct registered product ID
+  if (/^[A-Za-z0-9_-]{1,100}$/.test(code)) {
+    if (!/^\d+$/.test(code)) {
+      return code;
+    }
+  }
+
+  // Product-specific QR URL
+  try {
+    const url = new URL(code);
+
+    const allowedOrigins = [
+      'https://qr-scanner-blond-eight.vercel.app',
+      'http://localhost:5174',
+
+      ...(process.env.CLIENT_URL || '')
+        .split(',')
+        .map(value =>
+          value.trim().replace(/\/+$/, '')
+        )
+        .filter(Boolean)
+    ];
+
+    if (!allowedOrigins.includes(url.origin)) {
+      return null;
+    }
+
+    const productId = url.searchParams.get('id');
+
+    if (
+      productId &&
+      /^[A-Za-z0-9_-]{1,100}$/.test(productId)
+    ) {
+      return productId;
+    }
+
+  } catch {
+    // Not a URL
+  }
+
+  return null;
+}
+
+// ========================================
+// MONGODB REGISTERED PRODUCT LOOKUP
+// ========================================
+
+async function searchRegisteredProduct(code) {
+  const productId = extractProductId(code);
+
+  const query = productId
+    ? { productId }
+    : { barcode: code };
+
+  const products = await Batch.find(query)
+    .select(
+      'productId productName barcode brand quantity image isDemo'
+    )
+    .limit(2)
+    .lean();
+
+  if (!products.length) {
+    return null;
+  }
+
+  const item = products[0];
+
+  if (
+    products.some(
+      product => product.productId !== item.productId
+    )
+  ) {
+    return {
+      found: false,
+      type: 'barcode',
+      barcode: code,
+      productName: 'Multiple products found',
+      description:
+        'Please scan the product-specific QR code.'
+    };
+  }
+
+  return {
+    found: true,
+    type: 'registered',
+
+    productId: item.productId,
+
+    productName:
+      item.productName || 'Unknown product',
+
+    barcode: item.barcode || '',
+    brand: item.brand || '',
+    quantity: item.quantity || '',
+    image: item.image || '',
+
+    isDemo: item.isDemo === true,
+
+    batchLookupAvailable: true,
+
+    manufacturer: null,
+    manufacturingLocation: null,
+    factoryAddress: null,
+
+    batchNumber: null,
+    manufacturingDate: null,
+    expiryDate: null,
+
+    description:
+      'Enter the last 4 digits of the batch number to view manufacturing details.',
+
+    source: 'Registered product'
+  };
+}
+
+// ========================================
+// OPEN FOOD FACTS API
+// ========================================
+
 async function searchFoodProduct(code) {
   const fields = [
     'product_name',
@@ -118,6 +254,7 @@ async function searchFoodProduct(code) {
     'quantity',
     'ingredients_text',
     'countries',
+    'manufacturing_places',
     'image_front_url',
     'image_url',
     'generic_name',
@@ -133,6 +270,7 @@ async function searchFoodProduct(code) {
       Accept: 'application/json',
       'User-Agent': 'QRScanner/1.0 (Product Lookup)'
     },
+
     signal: AbortSignal.timeout(10000)
   });
 
@@ -164,11 +302,22 @@ async function searchFoodProduct(code) {
       'Unknown product',
 
     barcode: code,
+
     brand: item.brands || '',
+
     manufacturer: '',
+
+    manufacturingLocation:
+      item.manufacturing_places || '',
+
+    factoryAddress: '',
+
     category: item.categories || '',
+
     quantity: item.quantity || '',
+
     ingredients: item.ingredients_text || '',
+
     country: item.countries || '',
 
     image:
@@ -185,11 +334,16 @@ async function searchFoodProduct(code) {
     manufacturingDate: null,
     expiryDate: null,
 
+    batchLookupAvailable: false,
+
     source: 'Open Food Facts'
   };
 }
 
-// UPCitemdb API
+// ========================================
+// UPCITEMDB API
+// ========================================
+
 async function searchGeneralProduct(code) {
   const url = new URL(UPC_API);
 
@@ -199,6 +353,7 @@ async function searchGeneralProduct(code) {
     headers: {
       Accept: 'application/json'
     },
+
     signal: AbortSignal.timeout(10000)
   });
 
@@ -228,55 +383,186 @@ async function searchGeneralProduct(code) {
       item.title || 'Unknown product',
 
     barcode: code,
+
     brand: item.brand || '',
+
     manufacturer: '',
+
+    manufacturingLocation: '',
+
+    factoryAddress: '',
+
     category: item.category || '',
+
     quantity: item.size || '',
+
     model: item.model || '',
+
     color: item.color || '',
+
     weight: item.weight || '',
+
     currency: item.currency || '',
 
     image: item.images?.[0] || '',
+
     description: item.description || '',
 
     batchNumber: null,
     manufacturingDate: null,
     expiryDate: null,
 
+    batchLookupAvailable: false,
+
     source: 'UPCitemdb'
   };
 }
 
-// Decode embedded QR information
+// ========================================
+// EMBEDDED QR DATA DECODING
+// ========================================
+
+function cleanText(value) {
+  if (typeof value === 'string') {
+    return value.trim().slice(0, 2048);
+  }
+
+  if (typeof value === 'number') {
+    return String(value);
+  }
+
+  return '';
+}
+
 function decodeRawData(code) {
   let decodedData = null;
 
   try {
     decodedData = JSON.parse(code);
   } catch {
-    // Code contains plain text or URL
+    // Plain text or URL
   }
 
+  if (
+    decodedData &&
+    typeof decodedData === 'object' &&
+    !Array.isArray(decodedData)
+  ) {
+    const item = decodedData;
+
+    const productName = cleanText(
+      item.productName ||
+      item.product_name ||
+      item.name
+    );
+
+    const manufacturer = cleanText(
+      item.manufacturer ||
+      item.manufacturedBy ||
+      item.manufacturerName
+    );
+
+    const batchNumber = cleanText(
+      item.batchNumber ||
+      item.batch ||
+      item.batchNo ||
+      item.lot
+    );
+
+    if (productName || manufacturer || batchNumber) {
+      return {
+        found: null,
+
+        type: 'raw',
+
+        productName:
+          productName || 'Scanned product information',
+
+        barcode: cleanText(
+          item.barcode || item.gtin
+        ),
+
+        brand: cleanText(item.brand),
+
+        manufacturer,
+
+        manufacturingLocation: cleanText(
+          item.manufacturingLocation ||
+          item.manufacturedAt ||
+          item.location
+        ),
+
+        factoryAddress: cleanText(
+          item.factoryAddress ||
+          item.address
+        ),
+
+        batchNumber,
+
+        manufacturingDate: cleanText(
+          item.manufacturingDate ||
+          item.mfgDate
+        ),
+
+        expiryDate: cleanText(
+          item.expiryDate ||
+          item.expDate
+        ),
+
+        country: cleanText(item.country),
+
+        quantity: cleanText(item.quantity),
+
+        description: cleanText(item.description),
+
+        image: '',
+
+        batchLookupAvailable: false,
+
+        rawData: code,
+
+        decodedData,
+
+        source: 'Embedded QR data',
+
+        dataVerified: false
+      };
+    }
+  }
+
+  // Normal QR text or URL
   return {
     found: null,
+
     type: 'raw',
+
     productName: 'Decoded code information',
+
     rawData: code,
+
     decodedData,
+
+    batchLookupAvailable: false,
+
     source: 'Direct code decoding',
+
     description:
-      'This is the information encoded in the scanned or entered code.'
+      'Information encoded in the scanned code.'
   };
 }
 
-// Product lookup endpoint
+// ========================================
+// MAIN PRODUCT LOOKUP ENDPOINT
+// ========================================
+
 router.post(
   '/verify',
-  verifyUser,
-  limitLookups,
-  async (req, res) => {
 
+  verifyUser,
+
+  limitLookups,
+
+  async (req, res) => {
     const code =
       typeof req.body?.code === 'string'
         ? req.body.code.trim()
@@ -288,18 +574,52 @@ router.post(
       });
     }
 
-    console.log('Product code received:', code.length, 'characters');
+    console.log(
+      'Product code received:',
+      code.length,
+      'characters'
+    );
 
-    // Standard GTIN barcode lengths
+    // ====================================
+    // STEP 1: CHECK MONGODB
+    // ====================================
+
+    try {
+      const registeredProduct =
+        await searchRegisteredProduct(code);
+
+      if (registeredProduct) {
+        return res.json(registeredProduct);
+      }
+
+    } catch (error) {
+      console.error(
+        'MongoDB product lookup error:',
+        error.message
+      );
+
+      return res.status(503).json({
+        message:
+          'Product lookup temporarily unavailable.'
+      });
+    }
+
+    // ====================================
+    // STEP 2: CHECK BARCODE FORMAT
+    // ====================================
+
     const isBarcode =
       /^(?:\d{8}|\d{12}|\d{13}|\d{14})$/.test(code);
 
-    // Non-standard codes and embedded QR data
+    // Decode embedded QR information
     if (!isBarcode) {
       return res.json(decodeRawData(code));
     }
 
-    // Check temporary cache
+    // ====================================
+    // STEP 3: CHECK CACHE
+    // ====================================
+
     const cachedProduct = getCachedProduct(code);
 
     if (cachedProduct) {
@@ -308,12 +628,16 @@ router.post(
 
     let apiFailed = false;
 
-    // First API: Open Food Facts
+    // ====================================
+    // STEP 4: OPEN FOOD FACTS
+    // ====================================
+
     try {
       const product = await searchFoodProduct(code);
 
       if (product) {
         saveCachedProduct(code, product);
+
         return res.json(product);
       }
 
@@ -326,12 +650,17 @@ router.post(
       );
     }
 
-    // Second API: UPCitemdb
+    // ====================================
+    // STEP 5: UPCITEMDB
+    // ====================================
+
     try {
-      const product = await searchGeneralProduct(code);
+      const product =
+        await searchGeneralProduct(code);
 
       if (product) {
         saveCachedProduct(code, product);
+
         return res.json(product);
       }
 
@@ -344,25 +673,34 @@ router.post(
       );
     }
 
-    // External service error
+    // ====================================
+    // STEP 6: SERVICE ERROR
+    // ====================================
+
     if (apiFailed) {
       return res.status(503).json({
         message:
-          'Product details could not be retrieved. An external service may be unavailable or rate limited.'
+          'Product details could not be retrieved. Please try again later.'
       });
     }
 
-    // Product not available in either database
+    // ====================================
+    // STEP 7: PRODUCT NOT FOUND
+    // ====================================
+
     return res.json({
       found: false,
+
       type: 'barcode',
 
       productName: 'Product information unavailable',
 
       barcode: code,
 
+      batchLookupAvailable: false,
+
       description:
-        'The barcode was decoded successfully, but no matching product was found in the external databases.',
+        'No matching product information was found.',
 
       source: 'Barcode decoding'
     });

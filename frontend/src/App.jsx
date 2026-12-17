@@ -752,12 +752,12 @@ export default function App() {
                   </div>
                 )}
 
-                {productFound && !isRaw && (
+                {/* {productFound && !isRaw && (
                   <small className="disclaimer">
                     Public database information.
                     Product authenticity is not verified.
                   </small>
-                )}
+                )} */}
 
                 <button
                   type="button"
