@@ -167,11 +167,12 @@ export default function App() {
   const cameraQueue = useRef(Promise.resolve());
   const [product, setProduct] = useState(null);
   const [lookupType, setLookupType] = useState('barcode');
+  const [facility, setFacility] = useState(null);
 
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const [batchLast4, setBatchLast4] = useState('');
+  const [batchFirst3, setBatchFirst3] = useState('');
   const [manualOpen, setManualOpen] = useState(false);
   const batchRefs = useRef([]);
   const [qrProductId, setQrProductId] = useState(() => {
@@ -287,8 +288,8 @@ export default function App() {
     async (scannedCode) => {
       const value = scannedCode.trim();
 
-      if (!value) {
-        setMessage('Enter or scan a barcode.');
+      if (!/^(?:\d{8}|\d{12,14})$/.test(value)) {
+        setMessage('Enter or scan a valid GTIN, EAN or UPC.');
         return;
       }
 
@@ -302,7 +303,8 @@ export default function App() {
       setProduct(null);
       setMessage('');
       setCode(value);
-      setBatchLast4('');
+      setBatchFirst3('');
+    setFacility(null);
       setQrProductId('');
 
       try {
@@ -341,24 +343,17 @@ export default function App() {
     e.preventDefault();
 
     setScan(false);
-    if (/^\d{4}$/.test(code.trim())) {
-      setBatchLast4(code.trim());
-      setMessage('Use Check batch below to search this batch.');
-      return;
-    }
     fetchProduct(code);
   }
 
-  // Scope batch lookup to a product when available; otherwise search by suffix.
-  const batchProductId = product?.productId || qrProductId;
-  const batchBarcode = product?.type !== 'raw' ? (product?.barcode || '') : '';
-  const canLookupBatch = Boolean(batchProductId || batchBarcode);
+  const batchBarcode = product?.found === true ? String(product.barcode || '') : '';
+  const canLookupBatch = /^\d{8}$|^\d{12,14}$/.test(batchBarcode);
 
   async function lookupBatch(e) {
     e.preventDefault();
     if (lookupPending.current || !token) return;
-    if (!/^\d{4}$/.test(batchLast4)) {
-      setMessage('Enter the last 4 digits.');
+    if (!canLookupBatch || !/^\d{3}$/.test(batchFirst3)) {
+      setMessage('Identify a product and enter the first 3 digits.');
       return;
     }
     lookupPending.current = true;
@@ -366,15 +361,14 @@ export default function App() {
     setLookupType('batch');
     setResultView(true);
     setBusy(true);
-    setProduct(null);
+    setFacility(null);
     setMessage('');
     try {
       const { data } = await api.post('/batch/verify', {
-        last4: batchLast4,
-        productId: batchProductId || '',
+        first3: batchFirst3,
         barcode: batchBarcode
       }, { headers: { Authorization: `Bearer ${token}` } });
-      setProduct(data);
+      setFacility(data);
       setQrProductId('');
     } catch (err) {
       if (err.response?.status === 401) endSession();
@@ -450,7 +444,8 @@ export default function App() {
   // Open or close scanner
   function toggleScanner() {
     setResultView(false);
-    setBatchLast4('');
+    setBatchFirst3('');
+    setFacility(null);
     setQrProductId('');
     setProduct(null);
 
@@ -468,7 +463,8 @@ export default function App() {
   // Scan another product
   function scanAnother() {
     setResultView(false);
-    setBatchLast4('');
+    setBatchFirst3('');
+    setFacility(null);
     setQrProductId('');
     setProduct(null);
     setCode('');
@@ -484,7 +480,8 @@ export default function App() {
   function endSession() {
     setResultView(false);
     saveSession('');
-    setBatchLast4('');
+    setBatchFirst3('');
+    setFacility(null);
     setQrProductId('');
     setScan(false);
     setToken('');
@@ -517,9 +514,6 @@ export default function App() {
     ? {
         Barcode: product.barcode,
         Brand: product.brand,
-        Manufacturer: product.manufacturer,
-        'Manufactured at': product.manufacturingLocation,
-        'Factory address': product.factoryAddress,
         Category: product.category,
         Quantity: product.quantity,
         Model: product.model,
@@ -531,13 +525,8 @@ export default function App() {
         'Nutrition grade':
           product.nutritionGrade?.toUpperCase(),
 
-        'Batch number': product.batchNumber,
 
-        'Manufacturing date':
-          formatDate(product.manufacturingDate),
 
-        'Expiry date':
-          formatDate(product.expiryDate),
 
         Description: product.description
       }
@@ -746,7 +735,7 @@ export default function App() {
             <div className="scanner-options">
             <section className="barcode-option" aria-labelledby="barcode-title">
               <BarcodeGuide scan={scan} busy={busy} onClick={toggleScanner} />
-              <div className="option-heading"><h2 id="barcode-title">Scan barcode</h2></div>
+              <div className="option-heading"><h2 id="barcode-title">STEP 1 – Identify the Product</h2></div>
 
             {scan && (
               <>
@@ -768,7 +757,7 @@ export default function App() {
             <form onSubmit={lookup} className="manual-search" id="manual-code-form">
 
               <label htmlFor="code">
-                Barcode / QR code
+                GTIN / EAN / UPC
               </label>
 
               <div className="manual-search-row">
@@ -779,14 +768,16 @@ export default function App() {
                 <input
                   id="code"
                   type="text"
+                  inputMode="numeric"
                   required
-                  maxLength={2048}
+                  maxLength={14}
                   value={code}
                   disabled={busy}
-                  placeholder="Enter code"
+                  placeholder="Enter barcode"
                   onChange={e => {
                     setCode(e.target.value);
-                    setBatchLast4('');
+                    setBatchFirst3('');
+    setFacility(null);
                     setQrProductId('');
                     setProduct(null);
                     setMessage('');
@@ -805,66 +796,14 @@ export default function App() {
 
             )}
             </section>
-            <div className="option-divider" />
-            <section className="batch-section" aria-labelledby="batch-title">
-              <div className="batch-heading">
-                <div className="option-heading">
-                  <h2 id="batch-title">Check batch number</h2>
-                  {canLookupBatch && <p className="batch-context">Product: {product?.productName || batchProductId || batchBarcode}</p>}
-                </div>
-              </div>
-              <form onSubmit={lookupBatch}>
-                <div className="batch-label" id="batch-label">Enter last 4 digits</div>
-                <div className="batch-digits" role="group" aria-labelledby="batch-label" onPaste={e => {
-                  const digits = e.clipboardData.getData('text').replace(/\D/g, '').slice(-4);
-                  if (!digits) return;
-                  e.preventDefault(); setBatchLast4(digits); setMessage('');
-                  batchRefs.current[Math.min(digits.length, 3)]?.focus();
-                }}>
-                  {[0, 1, 2, 3].map(i => (
-                    <input key={i} ref={el => { batchRefs.current[i] = el; }}
-                      aria-label={`Batch digit ${i + 1}`} type="text" inputMode="numeric"
-                      autoComplete="off" maxLength={1} placeholder="0" disabled={busy}
-                      value={batchLast4[i] || ''}
-                      onFocus={e => e.target.select()}
-                      onChange={e => {
-                        const digit = e.target.value.replace(/\D/g, '').slice(-1);
-                        if (i > batchLast4.length) { batchRefs.current[batchLast4.length]?.focus(); return; }
-                        setBatchLast4(digit ? batchLast4.slice(0, i) + digit + batchLast4.slice(i + 1) : batchLast4.slice(0, i));
-                        setMessage('');
-                        if (digit && i < 3) batchRefs.current[i + 1]?.focus();
-                      }}
-                      onKeyDown={e => {
-                        if (e.key === 'Backspace' && !batchLast4[i] && i > 0) {
-                          e.preventDefault(); setBatchLast4(batchLast4.slice(0, i - 1)); batchRefs.current[i - 1]?.focus();
-                        }
-                        if (e.key === 'ArrowLeft' && i > 0) batchRefs.current[i - 1]?.focus();
-                        if (e.key === 'ArrowRight' && i < 3) batchRefs.current[i + 1]?.focus();
-                      }} />
-                  ))}
-                </div>
-                {/^[0-9]{4}$/.test(batchLast4) && (
-                  <button type="submit" className="batch-submit" disabled={busy}>
-                    View batch details <Icon name="arrow" size={18} />
-                  </button>
-                )}
-              </form>
-            </section>
 
             </div>
-
-            {resultView && (
-              <button type="button" className="back-to-scanner" disabled={busy} onClick={() => {
-                setResultView(false);
-                setMessage('');
-                window.scrollTo({ top: 0, behavior: 'instant' });
-              }}>{lookupType === 'batch' ? 'Back to batch lookup' : 'Back to scanner'}</button>
-            )}
 
             {/* Product result */}
             {product && (
 
               <section className="result">
+                <h2 className="identified-step-title">STEP 1 – Identify the Product</h2>
 
                 <div
                   className={`result-status ${
@@ -948,21 +887,83 @@ export default function App() {
                   </div>
                 )}
 
-                {lookupType === 'barcode' && (
                 <button
                   type="button"
-                  className="secondary"
+                  className="secondary scan-another-product"
                   disabled={busy}
                   onClick={scanAnother}
                 >
                   <Icon name="scan" size={19} />
                   Scan another product
                 </button>
+
+                {canLookupBatch && (<>
+            <section className="batch-section" aria-labelledby="batch-title">
+              <div className="batch-heading">
+                <div className="option-heading">
+                  <h2 id="batch-title">STEP 2 – Locate the Facility</h2>
+                  
+                </div>
+              </div>
+              <form onSubmit={lookupBatch}>
+                <div className="batch-label" id="batch-label">Enter first 3 digits of the batch number</div>
+                <div className="batch-digits" role="group" aria-labelledby="batch-label" onPaste={e => {
+                  const digits = e.clipboardData.getData('text').trim().slice(0, 3);
+                  if (!/^\d{1,3}$/.test(digits)) return;
+                  e.preventDefault(); setBatchFirst3(digits); setMessage(''); setFacility(null);
+                  batchRefs.current[Math.min(digits.length, 2)]?.focus();
+                }}>
+                  {[0, 1, 2].map(i => (
+                    <input key={i} ref={el => { batchRefs.current[i] = el; }}
+                      aria-label={`Batch digit ${i + 1}`} type="text" inputMode="numeric"
+                      autoComplete="off" maxLength={1} placeholder="0" disabled={busy}
+                      value={batchFirst3[i] || ''}
+                      onFocus={e => e.target.select()}
+                      onChange={e => {
+                        const digit = e.target.value.replace(/\D/g, '').slice(-1);
+                        if (i > batchFirst3.length) { batchRefs.current[batchFirst3.length]?.focus(); return; }
+                        setBatchFirst3(digit ? batchFirst3.slice(0, i) + digit + batchFirst3.slice(i + 1) : batchFirst3.slice(0, i));
+                        setMessage(''); setFacility(null);
+                        if (digit && i < 2) batchRefs.current[i + 1]?.focus();
+                      }}
+                      onKeyDown={e => {
+                        if (e.key === 'Backspace' && !batchFirst3[i] && i > 0) {
+                          e.preventDefault(); setFacility(null); setBatchFirst3(batchFirst3.slice(0, i - 1)); batchRefs.current[i - 1]?.focus();
+                        }
+                        if (e.key === 'ArrowLeft' && i > 0) batchRefs.current[i - 1]?.focus();
+                        if (e.key === 'ArrowRight' && i < 2) batchRefs.current[i + 1]?.focus();
+                      }} />
+                  ))}
+                </div>
+                {/^[0-9]{3}$/.test(batchFirst3) && (
+                  <button type="submit" className="batch-submit" disabled={busy}>
+                    View facility details <Icon name="arrow" size={18} />
+                  </button>
                 )}
+              </form>
+            </section>
+
+                {facility && <section className="facility-result" aria-live="polite">
+                  <h2>Facility found</h2>
+                  <dl><div><dt>Manufactured by</dt><dd>{facility.manufacturer}</dd></div>
+                  <div><dt>FSSAI license number</dt><dd>{facility.fssaiLicenseNumber}</dd></div>
+                  <div><dt>Unit address</dt><dd>{facility.factoryAddress}</dd></div></dl>
+                  {facility.isDemo && <small className="demo-label">Demo facility — not a real license</small>}
+                </section>}
+                </>)}
+
 
               </section>
 
             )}
+
+        {/* Loading */}
+        {busy && token && (
+          <div className="loading" role="status">
+            <span className="spinner" />
+            Please wait...
+          </div>
+        )}
 
             <button
               type="button"
@@ -976,14 +977,6 @@ export default function App() {
 
           </>
 
-        )}
-
-        {/* Loading */}
-        {busy && token && (
-          <div className="loading" role="status">
-            <span className="spinner" />
-            Please wait...
-          </div>
         )}
 
         {/* Status messages */}

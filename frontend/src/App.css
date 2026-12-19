@@ -1057,4 +1057,17 @@ dd {
 @media (prefers-reduced-motion: reduce) {
   .batch-submit { animation: none; }
 }
- 
+
+/* Sequential facility lookup */
+.scanner-options { display: block; max-width: 520px; margin-inline: auto; width: 100%; }
+.scanner-app .batch-digits { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 300px; margin-inline: auto; }
+.result .batch-section { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--primary-border); }
+.result .batch-heading { margin-bottom: 14px; }
+.facility-result { margin-top: 20px; padding: 16px; border: 1px solid var(--primary-border); border-radius: 14px; background: var(--primary-light); }
+.scanner-app.result-view .scanner-options { display: none; }
+.scanner-app.result-view .back-to-scanner { display: flex; }
+
+/* Keep product reset in step one, above facility lookup. */
+.result .identified-step-title { margin: 0 0 16px; }
+.result .scan-another-product { margin-top: 16px; }
+.result .batch-section { margin-top: 24px; }
