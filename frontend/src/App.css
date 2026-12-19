@@ -1071,3 +1071,32 @@ dd {
 .result .identified-step-title { margin: 0 0 16px; }
 .result .scan-another-product { margin-top: 16px; }
 .result .batch-section { margin-top: 24px; }
+
+/* Mobile: keep sign out directly above the copyright footer. */
+@media (max-width: 759px) {
+  .app.scanner-app {
+    min-height: 100svh;
+    min-height: 100dvh;
+  }
+  .scanner-app .card {
+    flex: 1 0 auto;
+    padding-bottom: 12px;
+  }
+  .scanner-app .card > .end-session {
+    order: 3;
+    margin-top: auto;
+    flex-shrink: 0;
+    min-height: 44px;
+  }
+  .scanner-app .card > .end-session::before {
+    content: none;
+  }
+  .scanner-app .card > .loading,
+  .scanner-app .card > .message {
+    margin-bottom: 16px;
+  }
+  .scanner-app .card > .scanner-options,
+  .scanner-app .card > .result {
+    margin-bottom: 20px;
+  }
+}
