@@ -326,6 +326,8 @@ export default function App() {
           saveSession('');
           setToken('');
           setSent(false);
+        } else {
+          setProduct({ found: false, barcode: value });
         }
 
         setMessage(error(err));
@@ -519,11 +521,11 @@ export default function App() {
         Model: product.model,
         Color: product.color,
         Weight: product.weight,
-        Country: product.country,
+        'Markets sold in': product.country,
         Ingredients: product.ingredients,
 
         'Nutrition grade':
-          product.nutritionGrade?.toUpperCase(),
+          typeof product.nutritionGrade === 'string' ? product.nutritionGrade.toUpperCase() : undefined,
 
 
 

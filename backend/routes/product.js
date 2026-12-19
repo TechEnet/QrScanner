@@ -2,10 +2,35 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const router = express.Router();
 
+function safeImage(value) {
+  try { const url = new URL(value); return url.protocol === 'https:' ? url.href : undefined; }
+  catch { return undefined; }
+}
+
 function clean(fields) {
   return Object.fromEntries(Object.entries(fields).filter(([, value]) =>
     value !== undefined && value !== null && String(value).trim() !== ''
   ));
+}
+
+const cache = new Map();
+const inFlight = new Map();
+const CACHE_TTL = 60 * 60 * 1000;
+const CACHE_MAX = 1000;
+async function cachedLookup(code) {
+  const hit = cache.get(code);
+  if (hit && hit.expires > Date.now()) return hit.data;
+  cache.delete(code);
+  if (inFlight.has(code)) return inFlight.get(code);
+  const task = lookupPublic(code).then(data => {
+    if (data.productName) {
+      if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
+      cache.set(code, { data, expires: Date.now() + CACHE_TTL });
+    }
+    return data;
+  }).finally(() => inFlight.delete(code));
+  inFlight.set(code, task);
+  return task;
 }
 
 async function lookupPublic(code) {
@@ -26,7 +51,7 @@ async function lookupPublic(code) {
           country: p.countries, ingredients: p.ingredients_text || p.ingredients_text_en,
           nutritionGrade: p.nutriscore_grade || p.nutrition_grades,
           description: p.generic_name || p.generic_name_en,
-          image: p.image_front_url || p.image_url,
+          image: safeImage(p.image_front_url || p.image_url),
           source: 'Open Food Facts'
         });
       }
@@ -44,7 +69,7 @@ async function lookupPublic(code) {
         productName: p.title, brand: p.brand, category: p.category,
         quantity: p.size, model: p.model, color: p.color,
         weight: p.weight, description: p.description,
-        image: p.images?.[0], source: 'UPCitemdb'
+        image: safeImage(p.images?.[0]), source: 'UPCitemdb'
       });
     }
   } catch (err) { console.warn('UPCitemdb lookup failed:', err.message); }
@@ -62,7 +87,7 @@ router.post('/verify', async (req, res) => {
     return res.status(400).json({ message: 'Enter a valid GTIN, EAN or UPC.' });
   }
   try {
-    const external = await lookupPublic(code);
+    const external = await cachedLookup(code);
     if (external.productName) return res.json({ ...external, found: true, barcode: code });
     return res.json({ found: false, barcode: code, productName: 'Product not found' });
   } catch (err) {
