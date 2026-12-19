@@ -15,23 +15,18 @@ async function main() {
   await Batch.init();
 
   const demo = {
-    productId: 'DEMO001',
-    productName: 'Premium Natural Honey',
     barcode: '2000000000015',
     batchFirst3: '123',
-    brand: 'Demo Naturals',
     manufacturer: 'Demo Foods Pvt. Ltd.',
     fssaiLicenseNumber: '00000000000000',
     factoryAddress: 'Demo unit, New Delhi, India',
-    quantity: '500g',
-    country: 'India',
     isDemo: true
   };
 
   await Batch.updateOne(
     { barcode: demo.barcode, batchFirst3: demo.batchFirst3, isDemo: true },
-    { $set: demo },
-    { upsert: true, runValidators: true }
+    { $set: demo, $unset: { productId: 1, productName: 1, brand: 1, quantity: 1, country: 1, image: 1, description: 1 } },
+    { upsert: true, runValidators: true, strict: false }
   );
 
   console.log('Demo ready: barcode 2000000000015, first 3 digits 123');

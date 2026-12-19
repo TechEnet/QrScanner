@@ -1,6 +1,5 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
-const Batch = require('../models/Batch');
 const router = express.Router();
 
 function clean(fields) {
@@ -63,20 +62,7 @@ router.post('/verify', async (req, res) => {
     return res.status(400).json({ message: 'Enter a valid GTIN, EAN or UPC.' });
   }
   try {
-    const row = await Batch.findOne({ barcode: code }).sort({ _id: 1 }).lean();
-    // Never enrich a fictional demo product using public product data.
-    const external = row?.isDemo ? {} : await lookupPublic(code);
-    if (row) {
-      const local = clean({
-        productId: row.productId, productName: row.productName,
-        brand: row.brand, category: row.category, quantity: row.quantity,
-        model: row.model, color: row.color, weight: row.weight,
-        country: row.country, ingredients: row.ingredients,
-        nutritionGrade: row.nutritionGrade, description: row.description,
-        image: row.image, isDemo: row.isDemo
-      });
-      return res.json({ ...external, ...local, found: true, barcode: code, source: 'EPANTRY' });
-    }
+    const external = await lookupPublic(code);
     if (external.productName) return res.json({ ...external, found: true, barcode: code });
     return res.json({ found: false, barcode: code, productName: 'Product not found' });
   } catch (err) {

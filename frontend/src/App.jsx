@@ -346,7 +346,7 @@ export default function App() {
     fetchProduct(code);
   }
 
-  const batchBarcode = product?.found === true ? String(product.barcode || '') : '';
+  const batchBarcode = product ? String(product.barcode || '') : '';
   const canLookupBatch = /^\d{8}$|^\d{12,14}$/.test(batchBarcode);
 
   async function lookupBatch(e) {
@@ -845,7 +845,7 @@ export default function App() {
 
                 {!productFound && !isRaw && (
                   <p className="result-description">
-                    Try scanning another product.
+                    Product details are unavailable. You can still check the manufacturing facility below.
                   </p>
                 )}
 
