@@ -639,11 +639,11 @@ export default function App() {
                 )}
               </button>
 
-              <small className="privacy">
+              {/* <small className="privacy">
                 <Icon name="lock" size={14} />
                 Secure email verification
                 <span className="privacy-note">Your email and verification time are stored.</span>
-              </small>
+              </small> */}
 
             </form>
 
